@@ -25,15 +25,17 @@ jobs:
       # The real app over a stand-in game: is the green badge beside the right card?
       - name: Live test (Windows)
         if: runner.os == 'Windows'
+        timeout-minutes: 3
         shell: pwsh
         env: { MEGABONK_OVERLAY_GAME: '^electron' }
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Start-Process node_modules/electron/dist/electron.exe -ArgumentList '.' -RedirectStandardError overlay.log
           npx electron test/live/game.js live-out 5 level-late nothing shop | Out-Host
-          $code = $LASTEXITCODE; Get-Content overlay.log; exit $code
+          $code = $LASTEXITCODE; Stop-Process -Name electron -Force -ErrorAction SilentlyContinue; Get-Content overlay.log; exit $code
       - name: Live test (Linux)
         if: runner.os == 'Linux'
+        timeout-minutes: 3
         env: { MEGABONK_OVERLAY_GAME: '^electron' }
         run: |
           sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0

@@ -4,7 +4,10 @@
 // electron test/live/game.js <output folder> <seconds each> <picture...>
 const { app, BrowserWindow, desktopCapturer, nativeImage, screen } = require('electron');
 const fs = require('fs'), path = require('path');
-const [out, seconds, ...names] = process.argv.slice(process.argv.findIndex(a => a.endsWith('game.js')) + 1).filter(a => !a.startsWith('--'));
+const [folder, seconds, ...names] = process.argv.slice(process.argv.findIndex(a => a.endsWith('game.js')) + 1).filter(a => !a.startsWith('--'));
+const out = path.resolve(folder); fs.mkdirSync(out, { recursive: true });
+const stop = e => { console.error(e); app.exit(1); }; // never wait on an error box
+process.on('uncaughtException', stop); process.on('unhandledRejection', stop); setTimeout(() => stop('took too long'), (names.length * seconds + 40) * 1000);
 app.commandLine.appendSwitch('force-device-scale-factor', '1'); app.disableHardwareAcceleration();
 app.setPath('userData', path.join(out, 'game-profile'));
 const BEST = { 'level-late': 0, shop: 1 }; let failed = false; // card with the best offer, counted from 0
