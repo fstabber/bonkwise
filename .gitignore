@@ -1,0 +1,4 @@
+# local setting written by "megabonk-overlay hurt|fine|slow"
+mode.txt
+node_modules/
+__pycache__/
