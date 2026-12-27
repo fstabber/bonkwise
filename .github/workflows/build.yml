@@ -1,0 +1,63 @@
+name: Test and build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      # The real app over a stand-in game: is the green badge beside the right card?
+      - name: Live test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env: { MEGABONK_OVERLAY_GAME: '^electron' }
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Process node_modules/electron/dist/electron.exe -ArgumentList '.' -RedirectStandardError overlay.log
+          npx electron test/live/game.js live-out 5 level-late nothing shop | Out-Host
+          $code = $LASTEXITCODE; Get-Content overlay.log; exit $code
+      - name: Live test (Linux)
+        if: runner.os == 'Linux'
+        env: { MEGABONK_OVERLAY_GAME: '^electron' }
+        run: |
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get install -qq -y xvfb openbox > /dev/null
+          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; npx electron . & npx electron test/live/game.js live-out 5 level-late nothing shop'
+      - run: npm run build -- --publish never
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-test-${{ runner.os }}
+          path: live-out/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: megabonk-overlay-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.AppImage
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: app
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: megabonk-overlay-*, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes *.exe *.AppImage
+        env: { GH_TOKEN: '${{ github.token }}' }

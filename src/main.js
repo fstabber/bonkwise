@@ -1,0 +1,61 @@
+'use strict';
+const { app, BrowserWindow, Menu, Tray, nativeImage, utilityProcess } = require('electron');
+const fs = require('fs'), path = require('path');
+
+// On Wayland only an X11 window may sit on top of the game, which is an X11 window itself.
+const relaunch = process.platform === 'linux' && app.commandLine.getSwitchValue('ozone-platform') !== 'x11'; // Electron fills this in itself
+if (relaunch) { app.relaunch({ args: [...process.argv.slice(1), '--ozone-platform=x11'] }); app.exit(0); }
+app.commandLine.appendSwitch('force-device-scale-factor', '1'); // game pixels and window units are the same
+app.disableHardwareAcceleration(); // a few small badges don't need the graphics card the game is using
+
+const MODES = { fine: 'Doing fine', hurt: 'I keep dying', slow: "Enemies won't die" };
+const file = name => path.join(app.getPath('userData'), name);
+let settings = { mode: 'fine' }, win, tray, watcher, quitting = false;
+
+function setMode(mode) {
+  if (!MODES[mode]) return;
+  settings.mode = mode; fs.writeFileSync(file('settings.json'), JSON.stringify(settings)); if (watcher) watcher.postMessage({ mode }); menu();
+}
+function menu() {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    ...Object.entries(MODES).map(([m, label]) => ({ label, type: 'radio', checked: settings.mode === m, click: () => setMode(m) })),
+    { type: 'separator' }, { label: 'Quit', click: () => app.quit() },
+  ]));
+}
+/** Commands for a copy that is already running: --quit, --mode=hurt */
+function command(argv) { if (argv.includes('--quit')) app.quit(); const m = argv.find(a => a.startsWith('--mode=')); if (m) setMode(m.slice(7)); }
+
+function show(o) {
+  if (!win || win.isDestroyed()) return;
+  if (!o) { win.hide(); win.webContents.send('advice', null); return; }
+  const u = o.w / 2560, ys = o.cards.map(c => c.y), top = Math.round(Math.min(o.head ? o.headY - 40 * u : Infinity, ys[0] - 110 * u)), bottom = Math.round(ys[ys.length - 1] + 110 * u);
+  win.setBounds({ x: o.game.x + o.x, y: o.game.y + top, width: o.x2 - o.x, height: bottom - top });
+  win.webContents.send('advice', { ...o, u, top }); win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); win.moveTop();
+}
+function watch() {
+  const id = process.platform === 'linux' ? win.getNativeWindowHandle().readUInt32LE(0) : 0;
+  watcher = utilityProcess.fork(path.join(__dirname, 'watcher.js'), [file('run.json'), settings.mode, String(id)], { serviceName: 'Megabonk watcher' });
+  watcher.on('message', show);
+  watcher.on('exit', () => { watcher = null; show(null); if (!quitting) setTimeout(watch, 3000); });
+}
+
+if (relaunch) { /* the new copy takes over */ }
+else if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', (e, argv) => command(argv));
+  app.on('before-quit', () => { quitting = true; if (watcher) watcher.kill(); });
+  app.on('window-all-closed', () => app.quit());
+  app.whenReady().then(async () => {
+    if (process.argv.includes('--quit')) { app.quit(); return; } // nothing was running
+    try { settings = { ...settings, ...JSON.parse(fs.readFileSync(file('settings.json'), 'utf8')) }; } catch { /* first start */ }
+    win = new BrowserWindow({
+      width: 240, height: 700, show: false, frame: false, transparent: true, resizable: false, movable: false, focusable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, title: 'Megabonk Overlay',
+      webPreferences: { preload: path.join(__dirname, 'ui/preload.js'), backgroundThrottling: false },
+    });
+    win.setIgnoreMouseEvents(true);
+    await win.loadFile(path.join(__dirname, 'ui/overlay.html'));
+    try { tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui/icon.png')).resize({ width: 32, height: 32 })); tray.setToolTip('Megabonk Overlay'); menu(); } catch { /* no tray here: use --mode and --quit */ }
+    command(process.argv); watch();
+  });
+}

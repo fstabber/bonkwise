@@ -1,4 +1,4 @@
-"""Builds ../data.json (icon and letter templates) from your own Megabonk install.
+"""Builds src/core/data.json (icon and letter templates) and src/ui/alagard.ttf from your own Megabonk install.
 Only needed again if a game update changes the icons. Needs: UnityPy, Pillow.
 Usage: python build-data.py [path to Megabonk_Data]"""
 import sys, os, struct, json, base64, io
@@ -27,7 +27,7 @@ for f in ('sharedassets0.assets', 'sharedassets1.assets', 'sharedassets2.assets'
         elif o.type.name == 'Font' and f == 'sharedassets0.assets':
             t = o.read()
             if t.m_Name == 'alagard':
-                raw = bytes(x & 255 for x in t.m_FontData); open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'alagard.ttf'), 'wb').write(raw); ft = ImageFont.truetype(io.BytesIO(raw), 64); out = {}
+                raw = bytes(x & 255 for x in t.m_FontData); open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'ui', 'alagard.ttf'), 'wb').write(raw); ft = ImageFont.truetype(io.BytesIO(raw), 64); out = {}
                 def draw(c):
                     im = Image.new('L', (120, 120), 0); ImageDraw.Draw(im).text((20, 90), c, 255, font=ft, anchor='ls'); return im
                 bb = draw('E').getbbox(); cap = 90 - bb[1]
@@ -61,5 +61,5 @@ fonts['pixter'] = out
 missing = [k for k in KIND if k not in icons]
 if missing: print('missing icons:', missing)
 here = os.path.dirname(os.path.abspath(__file__))
-json.dump({'icons': [[*KIND[k], v] for k, v in icons.items()], 'fonts': fonts}, open(os.path.join(here, '..', 'data.json'), 'w'))
+json.dump({'icons': [[*KIND[k], v] for k, v in icons.items()], 'fonts': fonts}, open(os.path.join(here, '..', 'src', 'core', 'data.json'), 'w'))
 print(len(icons), 'icons,', {k: len(v) for k, v in fonts.items()})

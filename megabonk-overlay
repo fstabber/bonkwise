@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# megabonk-overlay [start|stop|hurt|fine|slow]
-dir=$(dirname "$(readlink -f "$0")")
-case "${1:-start}" in
-  start) qs -p "$dir" --no-duplicate --daemonize ;;
-  stop) qs kill -p "$dir" ;;
-  hurt|fine|slow) echo "$1" > "$dir/mode.txt"; echo "Advice is now for: $1 (used from the next offer)" ;;
-  *) echo "usage: megabonk-overlay [start|stop|hurt|fine|slow]"; exit 1 ;;
-esac

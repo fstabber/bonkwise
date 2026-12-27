@@ -7,11 +7,8 @@ const FONT = {};
 for (const [name, gl] of Object.entries(DATA.fonts)) FONT[name] = Object.entries(gl).map(([c, [top, w, h, b]]) => ({ c, top, w, h, px: Uint8Array.from(Buffer.from(b, 'base64')) }));
 const ICONS = DATA.icons.map(([k, n, b]) => ({ k, n, px: Uint8Array.from(Buffer.from(b, 'base64')) }));
 
-function parsePPM(buf) {
-  let p = 0; const tok = () => { while (buf[p] <= 32) p++; let s = ''; while (buf[p] > 32) s += String.fromCharCode(buf[p++]); return s; };
-  if (tok() !== 'P6') throw new Error('not a PPM image');
-  const w = +tok(), h = +tok(); tok(); return { w, h, d: buf.subarray(p + 1), s: w / 2000 };
-}
+/** Wraps raw RGB bytes. s = screen pixels per layout unit. */
+const image = (w, h, d) => ({ w, h, d, s: w / 2000 });
 const near = (im, x, y, r, g, b, t) => { const i = 3 * ((y | 0) * im.w + (x | 0)), d = im.d; return Math.abs(d[i] - r) <= t && Math.abs(d[i + 1] - g) <= t && Math.abs(d[i + 2] - b) <= t; };
 const isHeader = (im, x, y) => near(im, x, y, 42, 73, 61, 6);
 
@@ -47,7 +44,7 @@ function rows(R, minH) {
   }
   return out;
 }
-const DIGITS = new Set('0123456789%.x+-');
+const DIGITS = new Set('0123456789%.x+-'), WHOLE = new Set('012345689.x+-'); // WHOLE: drawn in one piece, unlike 7, % and L
 /** Reads one line of text. cap = rough height of a capital letter in pixels; nearby sizes are tried and the best fit wins. */
 function readLine(R, y0, y1, font, cap, only) {
   let b = null; const memo = new Map();
@@ -89,7 +86,7 @@ function readAt(R, y0, y1, font, cap, only, memo) {
         const gw = (b - a) / cap, gh = (e[1] - e[0]) / cap, gt = (base - e[0]) / cap; let s = null, bc = null, bd = 9, split = false;
         if (only) { let x = a; while (x < b && ink[x]) x++; split = x < b; if (split && base - ext(a, x)[0] < cap * .4) continue; } // a decimal point never joins its neighbour
         for (const g of gl) {
-          if (split && g.c !== '%' && g.c !== '7') continue; // only these two come in separate parts; otherwise ".1" can pass for a 3
+          if (split && WHOLE.has(g.c)) continue; // otherwise ".1" can pass for a 3
           const m = Math.abs(g.w - gw) * .8 + Math.abs(g.h - gh) * .8 + Math.abs(g.top - gt) * .8; if (m > .42 || m >= bd) continue;
           s = s || once('s' + (a * 8192 + b), () => samp(a, b, e[0], e[1])); let d = 0; for (let k = 0; k < 256; k++) d += Math.abs(s[k] - g.px[k]); d = d / 65280 + m;
           if (d < bd) { bd = d; bc = g.c; }
@@ -175,7 +172,12 @@ const tone = ([r, g, b]) => g > r * 1.6 && g > b * 1.4 ? 'green' : b < r * .8 ? 
 /** Splits "Crit Damage: 32% -> 52%" by colour. */
 function statLine(L, cap) {
   const lab = [], from = [], to = [];
-  for (const g of L.glyphs) { const t = tone(g.rgb); if (t === 'green') to.push(g); else if (t === 'tan' && !from.length) lab.push(g); else from.push(g); }
+  const tones = L.glyphs.map(g => tone(g.rgb));
+  for (let i = 0, j; i < tones.length; i = j) { // a number has one colour, even if a thin 1 looks paler
+    for (j = i + 1; j < tones.length && L.glyphs[j].a - L.glyphs[j - 1].b <= cap * .33;) j++;
+    if (tones.slice(i, j).filter(t => t === 'green').length * 2 >= j - i) tones.fill('green', i, j);
+  }
+  for (const [i, g] of L.glyphs.entries()) { const t = tones[i]; if (t === 'green') to.push(g); else if (t === 'tan' && !from.length) lab.push(g); else from.push(g); }
   while (from.length && (from[0].c === ':' || (from[0].b - from[0].a) < cap * .3 && from[0].c !== '1')) from.shift();
   return { label: joinGlyphs(lab, cap).replace(/[^A-Za-z ]+$/, ''), fromG: from, toG: to };
 }
@@ -229,7 +231,7 @@ function readStats(im) {
   if (!headerAt(im, 1900, 140, 260)) return null;
   STATKEYS.forEach((k, i) => {
     const R = region(im, 1864 * s, (STATY[i] - 10.5) * s, 1964 * s, (STATY[i] + 10.5) * s), rs = rows(R, 7 * s); if (!rs.length) return;
-    const r = rs.sort((a, b) => b[1] - b[0] - a[1] + a[0])[0], L = readLine(R, r[0], r[1], 'alagard', 15 * s, DIGITS), v = num(L.text); raw.push(k + '=' + L.text); if (v != null && L.cost < .4) g[k] = v;
+    const r = rs.sort((a, b) => b[1] - b[0] - a[1] + a[0])[0], L = readLine(R, r[0], r[1], 'alagard', 15 * s, DIGITS), v = num(L.text); raw.push(k + '=' + L.text); if (v != null && L.cost < .4 && !/^\d+x$/.test(L.text.trim())) g[k] = v; // here the game always prints 1.0x, never 1x
   });
   return { g, raw };
 }
@@ -255,12 +257,12 @@ function readInventory(im, trace) {
   }
   return out;
 }
-function readGold(im) { const s = im.s, R = region(im, 415 * s, 45 * s, 540 * s, 82 * s, true), rs = rows(R, 8 * s); if (!rs.length) return null; const L = readLine(R, rs[0][0], rs[0][1], 'alagard', 17 * s, new Set('0123456789')); return L.cost < .4 ? +L.text.replace(/\D/g, '') : null; }
+function readGold(im) { const s = im.s, R = region(im, 415 * s, 45 * s, 540 * s, 82 * s, true), rs = rows(R, 8 * s); if (!rs.length) return null; const L = readLine(R, rs[0][0], rs[0][1], 'alagard', 17 * s, new Set('0123456789')); return L.text && L.cost < .55 ? +L.text.replace(/\D/g, '') : null; }
 
 function readRefresh(im) {
   const s = im.s, i = 3 * (Math.round(922 * s) * im.w + Math.round(1153 * s)); if (im.d[i + 2] < im.d[i] * 1.5 + 15) return null; // no blue button here
   const R = region(im, 1130 * s, 863 * s, 1176 * s, 886 * s, true), rs = rows(R, 8 * s); if (!rs.length) return null;
-  const L = readLine(R, rs[0][0], rs[0][1], 'alagard', 15.5 * s, new Set('0123456789')); return L.cost < .4 ? +L.text.replace(/\D/g, '') : null;
+  const L = readLine(R, rs[0][0], rs[0][1], 'alagard', 15.5 * s, new Set('0123456789')); return L.text && L.cost < .55 ? +L.text.replace(/\D/g, '') : null;
 }
 const CARDY = { level: [367, 544, 721], shop: [392, 569, 746] };
 /** Which offer screen is open: {type, hd} or null. Cheap; safe to call several times a second. */
@@ -284,4 +286,4 @@ function read(im, trace) {
   out.stats = readStats(im); out.inv = readInventory(im, trace); out.gold = readGold(im); if (d.type === 'level') out.refresh = readRefresh(im);
   out.right = d.type === 'shrine' ? panelRight(im, d.hd) : Math.max(1386 * im.s, panelRight(im, d.hd)); return out;
 }
-module.exports = { parsePPM, detect, read, readStats, readInventory, readGold, matchIcon, region, rows, readLine, closest, ICONS, norm };
+module.exports = { image, detect, read, readStats, readInventory, readGold, matchIcon, region, rows, readLine, closest, ICONS, norm };

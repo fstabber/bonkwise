@@ -1,0 +1,40 @@
+{
+  "name": "megabonk-overlay",
+  "productName": "Megabonk Overlay",
+  "version": "1.0.0",
+  "description": "Shows which Megabonk upgrade to take, right beside the offers",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "build": "electron-builder",
+    "test:live": "electron test/live/game.js"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.fstabber.megabonk-overlay",
+    "artifactName": "Megabonk-Overlay-${version}-${os}.${ext}",
+    "icon": "src/ui/icon.png",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Game"
+    }
+  }
+}
