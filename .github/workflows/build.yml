@@ -22,7 +22,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx install-electron # otherwise it is downloaded on first use, in the middle of the live test
-      # The real app over a stand-in game: is the green badge beside the right card?
+      - run: npm run build -- --publish never
+      # The finished download over a stand-in game: is the green badge beside the right card?
       - name: Live test (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 3
@@ -30,18 +31,20 @@ jobs:
         env: { MEGABONK_OVERLAY_GAME: '^electron' }
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Start-Process node_modules/electron/dist/electron.exe -ArgumentList '.' -RedirectStandardError overlay.log
+          Start-Process (Get-Item dist/*.exe).FullName
+          foreach ($i in 1..60) { if (@(Get-Process -Name 'Megabonk*' -ErrorAction SilentlyContinue).Count -ge 4) { break }; Start-Sleep 1 } # it unpacks itself first
+          Start-Sleep 3
+          Get-Process -Name 'Megabonk*' | Format-Table Name, Path | Out-Host
           npx electron test/live/game.js live-out 5 level-late nothing shop | Out-Host
-          $code = $LASTEXITCODE; Stop-Process -Name electron -Force -ErrorAction SilentlyContinue; Get-Content overlay.log; exit $code
+          $code = $LASTEXITCODE; Stop-Process -Name 'Megabonk*' -Force -ErrorAction SilentlyContinue; exit $code
       - name: Live test (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 3
         env: { MEGABONK_OVERLAY_GAME: '^electron' }
         run: |
-          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get install -qq -y xvfb openbox > /dev/null
-          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; npx electron . & npx electron test/live/game.js live-out 5 level-late nothing shop'
-      - run: npm run build -- --publish never
+          sudo apt-get install -qq -y xvfb openbox libfuse2t64 > /dev/null
+          chmod +x dist/*.AppImage
+          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; dist/*.AppImage & sleep 8; pgrep -af "[m]egabonk-overlay" | cut -c1-150; npx electron --no-sandbox test/live/game.js live-out 5 level-late nothing shop'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -3,8 +3,9 @@ const { app, BrowserWindow, Menu, Tray, nativeImage, utilityProcess } = require(
 const fs = require('fs'), path = require('path');
 
 // On Wayland only an X11 window may sit on top of the game, which is an X11 window itself.
+// An AppImage has to be started again as a whole: its unpacked files disappear when this copy ends.
 const relaunch = process.platform === 'linux' && app.commandLine.getSwitchValue('ozone-platform') !== 'x11'; // Electron fills this in itself
-if (relaunch) { app.relaunch({ args: [...process.argv.slice(1), '--ozone-platform=x11'] }); app.exit(0); }
+if (relaunch) { app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: [...process.argv.slice(1), '--ozone-platform=x11'] }); app.exit(0); }
 app.commandLine.appendSwitch('force-device-scale-factor', '1'); // game pixels and window units are the same
 app.disableHardwareAcceleration(); // a few small badges don't need the graphics card the game is using
 

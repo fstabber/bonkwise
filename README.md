@@ -9,7 +9,7 @@ Shows Take, Okay or Skip beside each level-up, shrine reward and shop item. It l
 | System | How |
 | --- | --- |
 | Windows 10/11 | Download the `.exe` from [Releases](../../releases) and run it. It isn't signed, so Windows will warn you the first time. |
-| Linux, X11 or Wayland | Download the `.AppImage` from [Releases](../../releases), make it executable and run it. On Wayland, XWayland has to be on (it usually is). |
+| Linux, X11 or Wayland | Download the `.AppImage` from [Releases](../../releases), make it executable and run it. It needs FUSE 2 (`libfuse2` on Ubuntu and Debian). On Wayland, XWayland has to be on (it usually is). |
 | NixOS | `nix run git+ssh://git@github.com/fstabber/megabonk-overlay` |
 
 Then play. The badges appear when an offer screen opens and go away with it.
