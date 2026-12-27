@@ -21,6 +21,7 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm test
+      - run: npx install-electron # otherwise it is downloaded on first use, in the middle of the live test
       # The real app over a stand-in game: is the green badge beside the right card?
       - name: Live test (Windows)
         if: runner.os == 'Windows'
