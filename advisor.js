@@ -10,8 +10,24 @@ function create(saved) { return { S: saved && saved.S || null, last: saved && sa
 /** Weapon stats aren't printed anywhere until the weapon is offered, so missed levels are filled in with an average upgrade. */
 function guessLevels(st, n, levels) { const up = WEAPONS[n][4], ks = Object.keys(up); for (const k of ks) st[k] = r3((st[k] || 0) + up[k] * levels * 1.5 / ks.length); }
 
+/** Fills in inventory slots whose icon couldn't be read, from the offers (a card with a level is something you own) or from the last look. */
+function repair(M, inv, offers) {
+  if (!inv) return null;
+  const fix = (list, k, old) => {
+    const has = n => out.some(x => x.n === n), out = list.map(x => ({ ...x }));
+    const owned = offers.filter(o => o && o.k === k && !o.unknown && o.lvl && !has(o.n));
+    for (const x of out) if (!x.n) { const i = Math.max(0, owned.findIndex(o => o.lvl === x.l)), o = owned.splice(i, 1)[0] || (old || []).find(y => !has(y.n) && y.l <= x.l); if (o) x.n = o.n; }
+    for (const o of owned) if (out.length < 4 && !has(o.n)) out.push({ n: o.n, l: o.lvl });
+    return out.filter(x => x.n);
+  };
+  return { ...inv, weapons: fix(inv.weapons, 'w', M.S && M.S.weapons), tomes: fix(inv.tomes, 't', M.S && M.S.tomes) };
+}
+
+/** The upgrade's size, or the usual one for its rarity when the printed numbers can't be right (a misread digit). */
+const sane = (d, usual) => usual > 0 && !(d > usual / 4 && d < usual * 4) ? r3(usual) : r3(d);
+
 function merge(M, r, mode) {
-  const inv = r.inv, firstName = inv && inv.weapons[0] && inv.weapons[0].n;
+  const inv = repair(M, r.inv, r.offers || []), firstName = inv && inv.weapons[0] && inv.weapons[0].n;
   if (firstName) {
     const char = Object.keys(CHARS).find(c => CHARS[c][0] === firstName) || 'CL4NK', S = M.S;
     const lost = (a, b) => a.some(x => { const y = b.find(z => z.n === x.n); return !y || y.l < x.l; });
@@ -31,14 +47,19 @@ function merge(M, r, mode) {
   if (r.gold != null) S.gold = r.gold; S.refresh = r.refresh || 0;
   const offers = (r.offers || []).map(o => {
     if (!o || !o.n) return null;
-    if (o.k === 's') return { k: 's', n: o.n, r: o.rarity || 'Common', amt: o.amt == null ? GS[o.n][2] : o.n === 'pickup' && o.amt > 1 ? o.amt / 8 : o.amt };
+    if (o.k === 's') return { k: 's', n: o.n, r: o.rarity || 'Common', amt: o.amt == null ? r3(GS[o.n][2] * (RAR[o.rarity] || 1)) : o.n === 'pickup' && o.amt > 1 ? o.amt / 8 : o.amt };
     if (o.unknown) return { k: o.k, n: o.n, unknown: true };
     if (o.k === 'i') return { k: 'i', n: o.n, price: o.price || 0, afford: o.afford };
-    const rar = RAR[o.rarity] ? o.rarity : 'Common', d = (o.stats || []).filter(x => x.k && x.from != null && x.to != null);
-    if (o.k === 't') { const k = TOMES[o.n][0], x = d.find(y => y.k === k) || d[0], out = { k: 't', n: o.n, r: rar }; if (x && k && x.to !== x.from) out.amt = r3((x.to - x.from) / (k === 'pickup' ? 8 : 1)); return out; }
+    const rar = RAR[o.rarity] ? o.rarity : 'Common', d = (o.stats || []).filter(x => x.k && (x.from != null || x.to != null));
+    if (o.k === 't') { const k = TOMES[o.n][0], x = d.find(y => y.k === k) || d[0], out = { k: 't', n: o.n, r: rar }; if (x && k) out.amt = sane(x.from == null || x.to == null ? NaN : (x.to - x.from) / (k === 'pickup' ? 8 : 1), GS[k][2] * RAR[rar]); return out; }
     if (!firstName && o.lvl && S.weapons.length < 4 && !S.weapons.some(w => w.n === o.n)) S.weapons.push({ n: o.n, l: o.lvl, st: { ...WEAPONS[o.n][3] } }); // a level means you own it
     const own = S.weapons.find(w => w.n === o.n), out = { k: 'w', n: o.n, r: rar, st: {} };
-    if (own) for (const x of d) { own.st[x.k] = x.from; out.st[x.k] = r3(x.to - x.from); }
+    if (own) for (const x of d) {
+      const usual = (WEAPONS[o.n][4][x.k] || 0) * RAR[rar], raw = x.from == null || x.to == null ? NaN : x.to - x.from, amt = sane(raw, usual); if (!isFinite(amt)) continue;
+      if (amt === r3(raw)) own.st[x.k] = x.from;
+      else { const was = own.st[x.k] || 0, c = [x.from, x.to == null ? null : x.to - usual].filter(v => v != null).sort((a, b) => Math.abs(a - was) - Math.abs(b - was)); own.st[x.k] = r3(c[0]); } // keep whichever number fits what we knew
+      out.st[x.k] = amt;
+    }
     return out;
   });
   M.last = Object.fromEntries(offers.filter(o => o && o.k === 'w' && Object.keys(o.st).length).map(o => [o.n, o.st]));

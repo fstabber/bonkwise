@@ -24,11 +24,11 @@ async function gameOutput() {
 }
 const grim = args => new Promise((ok, no) => execFile('grim', ['-t', 'ppm', ...args, '-'], { encoding: 'buffer', maxBuffer: 1 << 28, timeout: 5000 }, (e, out) => e ? no(e) : ok(out)));
 
-/** Looks at a thin strip where the panel header would be. A few kilobytes, so it can run often without costing frames. */
+/** Looks at a thin strip where the panel header would be and returns its top edge, or -1. A few kilobytes, so it can run often without costing frames. */
 async function panelOpen(o) {
   const z = o.scale || 1, s = o.w / z / 2000, im = R.parsePPM(await grim(['-g', `${Math.round(o.x + 1300 * s)},${Math.round(o.y + 60 * s)} 2x${Math.round(360 * s)}`]));
-  let n = 0, best = 0; for (let y = 0; y < im.h; y++) { const i = 3 * y * im.w; if (Math.abs(im.d[i] - 42) < 7 && Math.abs(im.d[i + 1] - 73) < 7 && Math.abs(im.d[i + 2] - 61) < 7) best = Math.max(best, ++n); else n = 0; }
-  return best > 40 * o.w / 2000;
+  let n = 0, best = 0, top = -1; for (let y = 0; y < im.h; y++) { const i = 3 * y * im.w; if (Math.abs(im.d[i] - 42) < 7 && Math.abs(im.d[i + 1] - 73) < 7 && Math.abs(im.d[i + 2] - 61) < 7) { if (++n > best) { best = n; top = y - n + 1; } } else n = 0; }
+  return best > 40 * o.w / 2000 ? top : -1;
 }
 const strip = (im, x0, y0, x1, y1, h) => { const s = im.s; for (let y = Math.round(y0 * s); y < y1 * s && y < im.h; y += 3) h.update(im.d.subarray(3 * (y * im.w + Math.round(x0 * s)), 3 * (y * im.w + Math.round(x1 * s)))); };
 const fingerprint = im => { const h = crypto.createHash('md5'); strip(im, 826, 250, 1320, 810, h); return h.digest('hex'); };
@@ -45,13 +45,15 @@ function look(im, o) {
   return { good, out: { show: true, output: o.name, w: im.w, x: Math.round(r.right + 10 * im.s), x2: Math.round(Math.max(r.right + 160 * im.s, 1584 * im.s)), head: a.head, headY: Math.round((r.screen === 'shrine' ? 0 : 200) * im.s) || Math.round((r.offers.find(Boolean) || {}).y - 130 * im.s), cards: a.cards.map((c, i) => ({ ...c, y: Math.round(r.offers[i] ? r.offers[i].y : [367, 544, 721][i] * im.s) })) } };
 }
 async function main() {
-  let print = '', tries = 0, warned = '';
+  let print = '', tries = 0, warned = '', top = -1;
   for (;;) {
     let wait = 250;
     try {
       const o = await gameOutput();
+      const was = top; top = o ? await panelOpen(o) : -1;
       if (!o) { hide(); print = ''; wait = 1000; }
-      else if (!await panelOpen(o)) { hide(); print = ''; tries = 0; }
+      else if (top < 0) { hide(); print = ''; tries = 0; }
+      else if (top !== was) { hide(); print = ''; wait = 80; } // the panel zooms open: wait until it stands still
       else {
         const im = R.parsePPM(await grim(['-o', o.name])), f = fingerprint(im); wait = 300;
         if (f !== print) {
