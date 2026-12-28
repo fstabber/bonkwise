@@ -1,16 +1,16 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert');
-const { load, resize } = require('./picture.js'), { read } = require('../src/core/reader.js'), { look } = require('../src/core/look.js'), { create, microwave } = require('../src/core/advisor.js'), E = require('../src/core/engine.js');
+const { real } = require('./real.js'), { load, resize } = require('./picture.js'), { read } = require('../src/core/reader.js'), { look } = require('../src/core/look.js'), { create, microwave } = require('../src/core/advisor.js'), E = require('../src/core/engine.js');
 
 const items = ['Tactical Glasses', 'Key', 'Gym Sauce', 'Oats', 'Moldy Cheese', 'Slippery Ring', 'Clover', 'Borgar', 'Time Bracelet'];
-for (const width of [1600, 1920, 2560, 3840]) test(`the microwave at ${width} pixels wide`, () => {
+for (const width of [1600, 1920, 2560, 3840]) real(`the microwave at ${width} pixels wide`, () => {
   const r = read(resize(load('microwave'), width)); assert.deepStrictEqual([r.screen, r.price, r.gold, r.level, r.offers.map(o => o.n)], ['microwave', 168, 450, 21, items]);
 });
-for (const width of [1600, 1920, 2560, 3840]) test(`a microwave with two items at ${width} pixels wide`, () => {
+for (const width of [1600, 1920, 2560, 3840]) real(`a microwave with two items at ${width} pixels wide`, () => {
   const r = read(resize(load('microwave-two'), width)); assert.deepStrictEqual([r.screen, r.price, r.gold, r.level, r.offers.map(o => o.n)], ['microwave', 87, 337, 13, ['Beer', 'Feathers']]);
   if (width >= 1920) assert.strictEqual(r.inv.items.map(i => i.c).join(''), '2221111111', 'item counts');
 });
-test('any number of items in the microwave', () => {
+real('any number of items in the microwave', () => {
   const from = load('microwave'), row = 464 + 60, put = 88.6, at = (x, y) => 3 * (y * from.w + x); // cuts the seven frames of the first row out and centres the first n of them
   for (let n = 1; n <= 7; n++) {
     const im = load('microwave'); for (let y = 468; y < 640; y++) for (let x = 672; x < 1328; x++) im.d.fill(13, at(x, y), at(x, y) + 3);
@@ -18,7 +18,7 @@ test('any number of items in the microwave', () => {
     assert.deepStrictEqual(read(im).offers.map(o => o.n), items.slice(0, n), `${n} items`);
   }
 });
-test('clones the best item and warns what it may cost', () => {
+real('clones the best item and warns what it may cost', () => {
   const q = look(load('microwave'), create(), 'fine'), [best] = q.out.cards; assert.ok(q.all && best.best && best.pic);
   assert.deepStrictEqual([best.t, best.name], ['Clone', 'Moldy Cheese']); assert.match(best.n, /damage\. Uses up another at random, at worst /); assert.ok(!best.n.includes('Moldy Cheese'), 'the copied item itself is safe');
 });

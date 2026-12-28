@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, Menu, Tray, nativeImage, utilityProcess } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, nativeImage, utilityProcess } = require('electron');
 const fs = require('fs'), path = require('path');
 
 // On Wayland only an X11 window may sit on top of the game, which is an X11 window itself.
@@ -11,7 +11,7 @@ app.disableHardwareAcceleration(); // a few small badges don't need the graphics
 
 const MODES = { fine: 'Doing fine', hurt: 'I keep dying', slow: "Enemies won't die" };
 const file = name => path.join(app.getPath('userData'), name);
-let settings = { mode: 'fine', focus: 'on' }, win, tray, watcher, quitting = false;
+let settings = { mode: 'fine', focus: 'on', game: '' }, win, tray, watcher, quitting = false;
 
 function setMode(mode) {
   if (!MODES[mode]) return;
@@ -21,6 +21,14 @@ function setFocus(focus) {
   if (focus !== 'on' && focus !== 'off') return;
   settings.focus = focus; fs.writeFileSync(file('settings.json'), JSON.stringify(settings)); if (watcher) watcher.postMessage({ focus }); menu();
 }
+const setGame = folder => { settings.game = path.resolve(folder); fs.writeFileSync(file('settings.json'), JSON.stringify(settings)); };
+/** The watcher needs the icons and letters in the game's files and couldn't get them. */
+async function askForGame(problem) {
+  const { response } = await dialog.showMessageBox({ type: 'warning', title: 'Bonkwise', message: problem ? "Bonkwise can't read Megabonk's files" : "Bonkwise can't find Megabonk", detail: problem || 'It reads the item icons from your copy of the game. Choose the folder where Megabonk is installed.', buttons: ['Choose folder', 'Quit'], defaultId: 0, cancelId: 1 });
+  const picked = response === 0 && await dialog.showOpenDialog({ title: 'Where is Megabonk installed?', properties: ['openDirectory'] });
+  if (!picked || picked.canceled) { app.quit(); return; }
+  setGame(picked.filePaths[0]); if (watcher) watcher.kill(); // it starts again by itself
+}
 function menu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -29,7 +37,7 @@ function menu() {
     { type: 'separator' }, { label: 'Quit', click: () => app.quit() },
   ]));
 }
-/** Commands for a copy that is already running: --quit, --mode=hurt, --focus=off */
+/** Commands, also for a copy that is already running: --quit, --mode=hurt, --focus=off */
 function command(argv) { if (argv.includes('--quit')) app.quit(); const m = argv.find(a => a.startsWith('--mode=')); if (m) setMode(m.slice(7)); const f = argv.find(a => a.startsWith('--focus=')); if (f) setFocus(f.slice(8)); }
 
 function show(o) {
@@ -43,8 +51,8 @@ function show(o) {
 }
 function watch() {
   const id = process.platform === 'linux' ? win.getNativeWindowHandle().readUInt32LE(0) : 0;
-  watcher = utilityProcess.fork(path.join(__dirname, 'watcher.js'), [file('run.json'), settings.mode, String(id), settings.focus], { serviceName: 'Bonkwise watcher' });
-  watcher.on('message', show);
+  watcher = utilityProcess.fork(path.join(__dirname, 'watcher.js'), [file('run.json'), settings.mode, String(id), settings.focus, settings.game], { serviceName: 'Bonkwise watcher' });
+  watcher.on('message', m => { if (m && m.font) win.webContents.send('font', m.font); else if (m && 'missing' in m) askForGame(m.missing); else show(m); });
   watcher.on('exit', () => { watcher = null; show(null); if (!quitting) setTimeout(watch, 3000); });
 }
 
@@ -64,6 +72,7 @@ else {
     win.setIgnoreMouseEvents(true);
     await win.loadFile(path.join(__dirname, 'ui/overlay.html'));
     try { tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui/icon.png')).resize({ width: 32, height: 32 })); tray.setToolTip('Bonkwise'); menu(); } catch { /* no tray here: use --mode and --quit */ }
+    const game = process.argv.find(a => a.startsWith('--game=')); if (game) setGame(game.slice(7));
     command(process.argv); watch();
   });
 }

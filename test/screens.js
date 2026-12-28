@@ -1,6 +1,6 @@
 'use strict';
-const test = require('node:test'), assert = require('node:assert');
-const { load, resize } = require('./picture.js'), { read } = require('../src/core/reader.js'), { headerTop } = require('../src/core/look.js');
+const assert = require('node:assert');
+const { real } = require('./real.js'), { load, resize } = require('./picture.js'), { read } = require('../src/core/reader.js'), { headerTop } = require('../src/core/look.js');
 
 const base = { hp: 41, regen: 10, over: 0, shield: 50, armor: 0, eva: .01, ls: 0, thorns: 0, dmg: 1, cc: .02, cd: 2, as: 1, proj: 0, bounce: 0, size: 1, ps: 1, dur: 1, elite: 1, kb: 1, move: 1.07, jump: 0, jh: 9, luck: 0, diff: 0, pickup: 8, xp: 1, gold: 1, silver: 1, espawn: 1, pmul: 1, pdrop: 1 };
 // Every picture at one screen width; the test files run side by side, one per width.
@@ -16,7 +16,7 @@ const EXPECT = {
   shrine: { offers: [['s', 'pickup', .2, 'Common'], ['s', 'pdrop', .05, 'Common'], ['s', 'size', .08, 'Common']] },
 };
 const list = (a, k) => a.map(x => `${x.n} ${x[k]}`).join();
-module.exports = width => { for (const [name, want] of Object.entries(EXPECT)) test(`${name} at ${width} pixels wide`, () => {
+module.exports = width => { for (const [name, want] of Object.entries(EXPECT)) real(`${name} at ${width} pixels wide`, () => {
   const im = resize(load(name), width), r = read(im), s = im.s;
   assert.deepStrictEqual(r.offers.map(o => [o.k, o.n, ...(o.stats || []).flatMap(x => [x.k, x.from, x.to]), ...(o.k === 'i' ? [o.price, o.afford] : o.k === 's' ? [o.amt] : [o.lvl ?? null]), o.rarity]), want.offers);
   const x = Math.round(1300 * s), y0 = Math.round(60 * s), h = Math.round(360 * s), d = Buffer.concat(Array.from({ length: h }, (_, y) => im.d.subarray(3 * ((y + y0) * im.w + x), 3 * ((y + y0) * im.w + x + 2))));

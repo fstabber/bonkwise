@@ -1,4 +1,3 @@
-@font-face { font-family: Alagard; src: url(alagard.ttf); }
 /* --u: game width / 2560, so badges keep their size relative to the game */
 html, body { margin: 0; overflow: hidden; background: transparent; user-select: none; }
 .badge, .head { position: absolute; left: 0; right: 0; transform: translateY(-50%); }

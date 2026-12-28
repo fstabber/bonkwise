@@ -3,3 +3,6 @@ dist/
 result
 live-out/
 __pycache__/
+fake/
+# pictures of the game, for your own use only: they must not be published
+test/fixtures/

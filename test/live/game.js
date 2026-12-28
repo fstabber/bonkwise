@@ -1,5 +1,5 @@
 'use strict';
-// A stand-in for the game: shows test pictures full screen and photographs the desktop, overlay included.
+// Plays the game: shows test pictures (from the folder in PICTURES, or test/fixtures) full screen and photographs the desktop, overlay included.
 // Fails unless the green "Take" badge is beside the right card.
 // electron test/live/game.js <output folder> <seconds each> <picture...>
 const { app, BrowserWindow, desktopCapturer, nativeImage, screen } = require('electron');
@@ -10,7 +10,7 @@ const stop = e => { console.error(e); app.exit(1); }; // never wait on an error 
 process.on('uncaughtException', stop); process.on('unhandledRejection', stop); setTimeout(() => stop('took too long'), (names.length * seconds + 40) * 1000);
 app.commandLine.appendSwitch('force-device-scale-factor', '1'); app.disableHardwareAcceleration();
 app.setPath('userData', path.join(out, 'game-profile'));
-const BEST = { 'level-late': 367, shop: 569, 'item-two': 480, 'level-many-items': 544, microwave: 400, 'microwave-two': 400 }; let failed = false; // where the best card is, in layout units
+const BEST = { 'level-late': 367, shop: 569, 'item-two': 480, 'level-many-items': 544, microwave: 400, 'microwave-two': 400, 'fake-level': 544, 'fake-microwave': 400 }; let failed = false; // where the best card is, in layout units
 /** Height of the green badge in layout units, or null. */
 function bestBadge(img) {
   const { width: w, height: h } = img.getSize(), d = img.toBitmap(), s = w / 2000; let n = 0, sum = 0;
@@ -24,7 +24,7 @@ app.whenReady().then(async () => {
   await w.loadURL('data:text/html,<title>Megabonk</title><style>body{margin:0;overflow:hidden;background:%23c8aa6e}img{position:fixed;inset:0;width:100vw;height:100vh}</style>');
   w.focus(); await wait(3000); console.log(`game window ${JSON.stringify(w.getBounds())}, focused ${w.isFocused()}`);
   for (const n of names) {
-    const url = n === 'nothing' ? '' : 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../fixtures', n + '.png')).toString('base64');
+    const url = n === 'nothing' ? '' : 'data:image/png;base64,' + fs.readFileSync(path.join(process.env.PICTURES || path.join(__dirname, '../fixtures'), n + '.png')).toString('base64');
     await w.webContents.executeJavaScript(`new Promise(r=>{document.body.replaceChildren();const u=${JSON.stringify(url)};if(!u)return r();const i=new Image();i.onload=r;i.src=u;document.body.append(i)})`);
     await wait(seconds * 1000);
     const file = path.join(out, n + '.png');

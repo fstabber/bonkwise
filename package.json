@@ -15,6 +15,7 @@
     "koffi": "^3.5.1"
   },
   "devDependencies": {
+    "@expo-google-fonts/pixelify-sans": "^0.4.2",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0"
   },

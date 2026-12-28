@@ -1,8 +1,10 @@
 # <img src="src/ui/icon.png" width="40" alt=""> Bonkwise
 
-An overlay for Megabonk. It shows Take, Okay or Weak beside each level-up, shrine reward, item offer and shop item, and tells you when Refresh, Banish or Skip is the better move. At a microwave it picks the item worth cloning. While you play, a small panel under the game's goal says what to focus on: a chest you can afford, the boss portal when time runs short, or what your build needs. It looks at the game's window, reads the offers and your build, and works out what helps most. It isn't a mod and doesn't touch the game.
+An overlay for Megabonk. It shows Take, Okay or Weak beside each level-up, shrine reward, item offer and shop item, and tells you when Refresh, Banish or Skip is the better move. At a microwave it picks the item worth cloning. While you play, a small panel under the game's goal says what to focus on: a chest you can afford, the boss portal when time runs short, or what your build needs. It looks at the game's window, reads the offers and your build, and works out what helps most. It isn't a mod and doesn't change the game.
 
-![Badges beside a shop's items](preview.png)
+![Badges beside three upgrades](example.png)
+
+*A mock-up with made-up icons, to show where the badges go.*
 
 ## Install
 
@@ -10,13 +12,14 @@ An overlay for Megabonk. It shows Take, Okay or Weak beside each level-up, shrin
 | --- | --- |
 | Windows 10/11 | Download the `.exe` from [Releases](../../releases) and run it. It isn't signed, so Windows will warn you the first time. |
 | Linux, X11 or Wayland | Download the `.AppImage` from [Releases](../../releases), make it executable and run it. It needs FUSE 2 (`libfuse2` on Ubuntu and Debian). On Wayland, XWayland has to be on (it usually is). |
-| NixOS | `nix run git+ssh://git@github.com/fstabber/bonkwise` |
+| NixOS | `nix run github:fstabber/bonkwise` |
 
 Then play. The badges appear when an offer screen opens and go away with it.
 
 The advice is a good guess, not a guarantee. It compares what each offer adds to your build right now, partly with estimates, and it can't see the enemies or how you play.
 
 - **Tray icon:** choose how your run is going ("I keep dying" favours survival, "Enemies won't die" favours damage), hide the focus panel, or quit. No tray? Start it again with `--mode=hurt`, `--mode=slow`, `--mode=fine`, `--focus=off`, `--focus=on` or `--quit`.
+- **Megabonk's folder:** it reads the icons and letters from your copy of the game, so Megabonk has to be installed. It looks through your Steam libraries and asks for the folder if it can't find it. You can also start it once with `--game=<folder>`.
 - **Game settings:** English, a 16:9 screen, 1920x1080 or larger, full screen or borderless. On Windows use borderless if no badges appear.
 - **Privacy:** it only looks while Megabonk is the window you're using. Pictures stay in memory and nothing is sent anywhere. Only the current run is saved, as text.
 
@@ -27,7 +30,7 @@ Needs Node.js 24.
 ```
 npm install
 npm start            # run it
-npm test             # reading and advice, on the pictures in test/fixtures
+npm test             # advice, and reading a stand-in for the game
 npm run build        # make the .exe or .AppImage in dist/
 ```
 
@@ -35,12 +38,14 @@ Every push to `main` and every pull request is tested and built on Windows and L
 
 | Path | What it does |
 | --- | --- |
-| `src/core` | Reads a picture of the game and rates the offers. Plain JavaScript, the same everywhere |
+| `src/core` | Gets the icons and letters from the game's files, reads a picture of the game and rates the offers. Plain JavaScript, the same everywhere |
 | `src/platform` | Finds the game's window and copies its pixels: one file for Windows, one for Linux |
 | `src/watcher.js` | Checks for an offer screen and asks `core` about it |
 | `src/main.js`, `src/ui` | The badge window and the tray icon |
 | `tools/icon.js` | Draws the app's icon |
 | `tools/simulate.js` | Plays random runs with different rules and compares them; use it before changing how offers are rated |
-| `tools/build-data.py` | Rebuilds the icon and letter templates from your game install after an update (needs UnityPy and Pillow) |
+| `test/fake.js` | Makes the stand-in: the same kind of files and screens, with made-up icons and a free font |
 
-`src/core/data.json`, `src/ui/alagard.ttf` and the test pictures contain Megabonk's art, so keep this repository private while they are in it.
+None of Megabonk's art is in this repository or in the downloads. Tests on real pictures of the game run only if you have the game and put your own pictures in `test/fixtures`; Git ignores that folder.
+
+Bonkwise is a fan project. It isn't made or endorsed by the makers of Megabonk.

@@ -1,11 +1,7 @@
 'use strict';
 // Reads Megabonk's offer screens from a screenshot. Coordinates below are for a 2000x1125 screen and get scaled.
-const fs = require('fs'), path = require('path');
 const E = require('./engine.js');
-const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8'));
-const FONT = {};
-for (const [name, gl] of Object.entries(DATA.fonts)) FONT[name] = Object.entries(gl).map(([c, [top, w, h, b]]) => ({ c, top, w, h, px: Uint8Array.from(Buffer.from(b, 'base64')) }));
-const ICONS = DATA.icons.map(([k, n, b]) => ({ k, n, px: Uint8Array.from(Buffer.from(b, 'base64')) }));
+const FONT = {}, ICONS = []; // filled by learn()
 
 /** Wraps raw RGB bytes. s = screen pixels per layout unit. */
 const image = (w, h, d) => ({ w, h, d, s: w / 2000 });
@@ -140,11 +136,15 @@ function closest(text, dict, min = .7) {
 }
 const dict = (o, f) => Object.fromEntries(Object.keys(o).map(k => [norm(f ? f(o[k], k) : k), k]));
 const NAMES = {}; for (const [k, t] of [['w', E.WEAPONS], ['t', E.TOMES], ['i', E.ITEMS]]) for (const n in t) NAMES[norm(n)] = { k, n };
-for (const i of ICONS) if (i.k !== 'x' && !NAMES[norm(i.n)]) NAMES[norm(i.n)] = { k: i.k, n: i.n, unknown: true };
 Object.assign(NAMES, { thornstome: { k: 't', n: 'Thorns Tome' }, bloodtome: { k: 't', n: 'Bloody Tome' }, regenerationtome: { k: 't', n: 'Regen Tome' }, dragonsbreath: { k: 'w', n: "Dragon's Breath" } });
 const WSTAT = dict(E.WS, v => v[0]), GSTAT = dict(E.GS, v => v[0]), RARS = dict(E.RAR);
 Object.assign(WSTAT, { critchance: 'cc', critdamage: 'cd', projectiles: 'proj', bounces: 'bounce', projectilebounce: 'bounce' });
 const SCREENS = { upgradeoffers: 'level', shadyguyshop: 'shop', chargeshrine: 'shrine', itemoffers: 'item', microwave: 'microwave' }; // item: from a Moai, one to three cards
+/** Takes the game's icons and letters, from assets.js. Nothing can be read before this. */
+function learn({ icons, fonts }) {
+  Object.assign(FONT, fonts); ICONS.splice(0, ICONS.length, ...icons);
+  for (const i of icons) if (i.k !== 'x' && !NAMES[norm(i.n)]) NAMES[norm(i.n)] = { k: i.k, n: i.n, unknown: true };
+}
 /** "32%" -> .32, "1.4x" -> 1.4, "175" -> 175 */
 function num(s) { const m = String(s).replace(/\s/g, '').match(/^\+?(-?\d+(?:\.\d+)?)(%|x)?$/); return m ? +(m[1] / (m[2] === '%' ? 100 : 1)).toFixed(5) : null; }
 
@@ -363,4 +363,4 @@ function read(im, trace) {
   out.stats = readStats(im); out.inv = readInventory(im, trace); out.gold = readGold(im); out.level = readLevel(im); if (d.type === 'level' || d.type === 'item') out.buttons = readButtons(im);
   out.right = d.type === 'shrine' ? panelRight(im, d.hd) : Math.max(1386 * im.s, panelRight(im, d.hd)); return out;
 }
-module.exports = { image, detect, read, readHud, readStats, readInventory, readGold, matchIcon, region, rows, readLine, closest, ICONS, norm };
+module.exports = { learn, image, detect, read, readHud, readStats, readInventory, readGold, matchIcon, region, rows, readLine, closest, ICONS, FONT, norm };

@@ -1,8 +1,8 @@
 'use strict';
 // From level 10, "LVL 15" wraps over the icon. Draws that over every weapon and tome and checks they are still recognised.
-const test = require('node:test'), assert = require('node:assert');
-const { image, matchIcon, ICONS } = require('../src/core/reader.js'), FONT = require('../src/core/data.json').fonts.alagard;
-const glyph = c => ({ top: FONT[c][0], w: FONT[c][1], h: FONT[c][2], px: Buffer.from(FONT[c][3], 'base64') });
+const assert = require('node:assert');
+const { game } = require('./real.js'), { image, matchIcon, ICONS, FONT } = require('../src/core/reader.js');
+const glyph = c => FONT.alagard.find(g => g.c === c);
 
 function slot(icon, s, ox, oy) {
   const W = Math.round(80 * s), im = image(W, W, Buffer.alloc(W * W * 3)), z = 54 * s, cap = 14.5 * s; im.s = s;
@@ -15,7 +15,7 @@ function slot(icon, s, ox, oy) {
   }
   return im;
 }
-for (const s of [.96, 1.28]) test(`icons under a two-line level, scale ${s}`, () => {
+for (const s of [.96, 1.28]) game(`icons under a two-line level, scale ${s}`, () => {
   let n = 0; const unread = [];
   for (const icon of ICONS.filter(i => i.k === 'w' || i.k === 't')) for (const [ox, oy] of [[0, 0], [1, -.6], [-.7, .8]]) {
     const im = slot(icon, s, ox, oy), at = im.w / 2, find = covered => matchIcon(im, at, at - s, 54 * s, [icon.k], false, covered); let m = find(true); if (!m.sure) m = find(false);

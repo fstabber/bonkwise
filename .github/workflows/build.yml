@@ -23,28 +23,29 @@ jobs:
       - run: npm test
       - run: npx install-electron # otherwise it is downloaded on first use, in the middle of the live test
       - run: npm run build -- --publish never
+      - run: node test/fake.js fake # a stand-in for the game: made-up icons in the same kind of files
       # The finished download over a stand-in game: is the green badge beside the right card?
       - name: Live test (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 3
         shell: pwsh
-        env: { BONKWISE_GAME: '^electron' }
+        env: { BONKWISE_GAME: '^electron', PICTURES: fake }
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Start-Process (Get-Item dist/*.exe).FullName
+          Start-Process (Get-Item dist/*.exe).FullName -ArgumentList "--game=$PWD\fake"
           foreach ($i in 1..60) { if (@(Get-Process -Name 'Bonkwise*' -ErrorAction SilentlyContinue).Count -ge 4) { break }; Start-Sleep 1 } # it unpacks itself first
           Start-Sleep 3
           Get-Process -Name 'Bonkwise*' | Format-Table Name, Path | Out-Host
-          npx electron test/live/game.js live-out 5 level-late nothing shop item-two microwave microwave-two | Out-Host
+          npx electron test/live/game.js live-out 5 fake-level nothing fake-microwave | Out-Host
           $code = $LASTEXITCODE; Stop-Process -Name 'Bonkwise*' -Force -ErrorAction SilentlyContinue; exit $code
       - name: Live test (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 3
-        env: { BONKWISE_GAME: '^electron' }
+        env: { BONKWISE_GAME: '^electron', PICTURES: fake }
         run: |
           sudo apt-get install -qq -y xvfb openbox libfuse2t64 > /dev/null
           chmod +x dist/*.AppImage
-          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; dist/*.AppImage & sleep 8; pgrep -af "[b]onkwise" | cut -c1-150; npx electron --no-sandbox test/live/game.js live-out 5 level-late nothing shop item-two microwave microwave-two'
+          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; dist/*.AppImage --game=$PWD/fake & sleep 8; pgrep -af "[b]onkwise" | cut -c1-150; npx electron --no-sandbox test/live/game.js live-out 5 fake-level nothing fake-microwave'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

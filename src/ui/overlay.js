@@ -18,4 +18,5 @@ window.overlay.onAdvice(a => {
     b.append(t, el('p', '', c.s)); if (c.n) b.append(el('p', '', c.n)); document.body.append(b); fit(t);
   }
 });
-document.fonts.load('20px Alagard');
+// the game's own font, from the player's copy
+window.overlay.onFont(b => new FontFace('Alagard', Uint8Array.from(atob(b), x => x.charCodeAt(0))).load().then(f => document.fonts.add(f)).catch(() => {}));

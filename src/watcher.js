@@ -2,14 +2,14 @@
 // Runs in its own process. Watches the game's window and tells main.js what to show.
 // Pictures of the game stay in memory. Only the current run is saved, as text.
 const fs = require('fs');
-const { image, readHud } = require('./core/reader.js'), { look, fingerprint, headerTop } = require('./core/look.js'), { create } = require('./core/advisor.js'), { focus } = require('./core/focus.js');
+const { findGame, loadGame } = require('./core/assets.js'), { image, readHud, learn } = require('./core/reader.js'), { look, fingerprint, headerTop } = require('./core/look.js'), { create } = require('./core/advisor.js'), { focus } = require('./core/focus.js');
 const platform = require('./platform');
 
-const [, , saveFile, startMode, overlayWindow] = process.argv, port = process.parentPort;
+const [, , saveFile, startMode, overlayWindow, startFocus, gameFolder] = process.argv, port = process.parentPort;
 platform.prepareOverlay(+overlayWindow);
 // Linux: window class (Proton uses the Steam app number). Windows: program name.
 const GAME = process.env.BONKWISE_GAME ? new RegExp(process.env.BONKWISE_GAME, 'i') : /^(megabonk|steam_app_3405340)/i;
-let mode = startMode || 'fine', again = false, focusOn = process.argv[5] !== 'off';
+let mode = startMode || 'fine', again = false, focusOn = startFocus !== 'off';
 port.on('message', e => { if (e.data.mode) { mode = e.data.mode; again = true; } if (e.data.focus) focusOn = e.data.focus === 'on'; });
 
 let run; try { run = create(JSON.parse(fs.readFileSync(saveFile, 'utf8'))); } catch { run = create(); }
@@ -53,4 +53,7 @@ async function main() {
     await sleep(wait);
   }
 }
-main();
+try {
+  const folder = findGame(gameFolder); if (!folder) throw new Error('');
+  const game = loadGame(folder); learn(game); port.postMessage({ font: game.ttf.toString('base64') }); main();
+} catch (e) { port.postMessage({ missing: e.message }); } // main.js asks for the folder and starts this again
