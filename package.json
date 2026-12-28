@@ -1,6 +1,6 @@
 {
   "name": "bonkwise",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Shows which Megabonk upgrade to take, right beside the offers",
   "license": "GPL-3.0-only",
