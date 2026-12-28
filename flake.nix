@@ -5,25 +5,29 @@
     let pkgs = nixpkgs.legacyPackages.x86_64-linux;
     in {
       packages.x86_64-linux.default = pkgs.buildNpmPackage {
-        pname = "megabonk-overlay";
+        pname = "bonkwise";
         version = (pkgs.lib.importJSON ./package.json).version;
         src = self;
         npmDeps = pkgs.importNpmLock { npmRoot = ./.; };
         npmConfigHook = pkgs.importNpmLock.npmConfigHook;
         env.ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
-        nativeBuildInputs = [ pkgs.makeWrapper ];
+        nativeBuildInputs = [ pkgs.makeWrapper pkgs.copyDesktopItems ];
+        desktopItems = [ (pkgs.makeDesktopItem { name = "bonkwise"; desktopName = "Bonkwise"; comment = "Shows which Megabonk upgrade to take"; exec = "bonkwise"; icon = "bonkwise"; categories = [ "Game" ]; }) ];
         dontNpmBuild = true;
         doCheck = true;
         checkPhase = "npm test";
         installPhase = ''
+          runHook preInstall
           npm prune --omit=dev --offline --no-audit
-          mkdir -p $out/share/megabonk-overlay
-          cp -r package.json src node_modules $out/share/megabonk-overlay/
-          makeWrapper ${pkgs.electron}/bin/electron $out/bin/megabonk-overlay \
-            --add-flags "$out/share/megabonk-overlay --ozone-platform=x11" \
+          mkdir -p $out/share/bonkwise
+          cp -r package.json src node_modules $out/share/bonkwise/
+          makeWrapper ${pkgs.electron}/bin/electron $out/bin/bonkwise \
+            --add-flags "$out/share/bonkwise --ozone-platform=x11" \
             --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.libx11 ]}
+          install -Dm644 src/ui/icon.png $out/share/icons/hicolor/512x512/apps/bonkwise.png
+          runHook postInstall
         '';
-        meta.mainProgram = "megabonk-overlay";
+        meta.mainProgram = "bonkwise";
       };
     };
 }

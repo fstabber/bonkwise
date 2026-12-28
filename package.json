@@ -1,6 +1,6 @@
 {
-  "name": "megabonk-overlay",
-  "productName": "Megabonk Overlay",
+  "name": "bonkwise",
+  "productName": "Bonkwise",
   "version": "1.0.0",
   "description": "Shows which Megabonk upgrade to take, right beside the offers",
   "private": true,
@@ -19,8 +19,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "io.github.fstabber.megabonk-overlay",
-    "artifactName": "Megabonk-Overlay-${version}-${os}.${ext}",
+    "appId": "io.github.fstabber.bonkwise",
+    "artifactName": "Bonkwise-${version}-${os}.${ext}",
     "icon": "src/ui/icon.png",
     "files": [
       "src/**/*",

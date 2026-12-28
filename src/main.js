@@ -43,7 +43,7 @@ function show(o) {
 }
 function watch() {
   const id = process.platform === 'linux' ? win.getNativeWindowHandle().readUInt32LE(0) : 0;
-  watcher = utilityProcess.fork(path.join(__dirname, 'watcher.js'), [file('run.json'), settings.mode, String(id), settings.focus], { serviceName: 'Megabonk watcher' });
+  watcher = utilityProcess.fork(path.join(__dirname, 'watcher.js'), [file('run.json'), settings.mode, String(id), settings.focus], { serviceName: 'Bonkwise watcher' });
   watcher.on('message', show);
   watcher.on('exit', () => { watcher = null; show(null); if (!quitting) setTimeout(watch, 3000); });
 }
@@ -58,12 +58,12 @@ else {
     if (process.argv.includes('--quit')) { app.quit(); return; } // nothing was running
     try { settings = { ...settings, ...JSON.parse(fs.readFileSync(file('settings.json'), 'utf8')) }; } catch { /* first start */ }
     win = new BrowserWindow({
-      width: 240, height: 700, show: false, frame: false, transparent: true, resizable: false, movable: false, focusable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, title: 'Megabonk Overlay',
+      width: 240, height: 700, show: false, frame: false, transparent: true, resizable: false, movable: false, focusable: false, skipTaskbar: true, hasShadow: false, alwaysOnTop: true, title: 'Bonkwise',
       webPreferences: { preload: path.join(__dirname, 'ui/preload.js'), backgroundThrottling: false },
     });
     win.setIgnoreMouseEvents(true);
     await win.loadFile(path.join(__dirname, 'ui/overlay.html'));
-    try { tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui/icon.png')).resize({ width: 32, height: 32 })); tray.setToolTip('Megabonk Overlay'); menu(); } catch { /* no tray here: use --mode and --quit */ }
+    try { tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'ui/icon.png')).resize({ width: 32, height: 32 })); tray.setToolTip('Bonkwise'); menu(); } catch { /* no tray here: use --mode and --quit */ }
     command(process.argv); watch();
   });
 }

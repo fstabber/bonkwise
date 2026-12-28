@@ -28,23 +28,23 @@ jobs:
         if: runner.os == 'Windows'
         timeout-minutes: 3
         shell: pwsh
-        env: { MEGABONK_OVERLAY_GAME: '^electron' }
+        env: { BONKWISE_GAME: '^electron' }
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Start-Process (Get-Item dist/*.exe).FullName
-          foreach ($i in 1..60) { if (@(Get-Process -Name 'Megabonk*' -ErrorAction SilentlyContinue).Count -ge 4) { break }; Start-Sleep 1 } # it unpacks itself first
+          foreach ($i in 1..60) { if (@(Get-Process -Name 'Bonkwise*' -ErrorAction SilentlyContinue).Count -ge 4) { break }; Start-Sleep 1 } # it unpacks itself first
           Start-Sleep 3
-          Get-Process -Name 'Megabonk*' | Format-Table Name, Path | Out-Host
-          npx electron test/live/game.js live-out 5 level-late nothing shop item-two microwave | Out-Host
-          $code = $LASTEXITCODE; Stop-Process -Name 'Megabonk*' -Force -ErrorAction SilentlyContinue; exit $code
+          Get-Process -Name 'Bonkwise*' | Format-Table Name, Path | Out-Host
+          npx electron test/live/game.js live-out 5 level-late nothing shop item-two microwave microwave-two | Out-Host
+          $code = $LASTEXITCODE; Stop-Process -Name 'Bonkwise*' -Force -ErrorAction SilentlyContinue; exit $code
       - name: Live test (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 3
-        env: { MEGABONK_OVERLAY_GAME: '^electron' }
+        env: { BONKWISE_GAME: '^electron' }
         run: |
           sudo apt-get install -qq -y xvfb openbox libfuse2t64 > /dev/null
           chmod +x dist/*.AppImage
-          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; dist/*.AppImage & sleep 8; pgrep -af "[m]egabonk-overlay" | cut -c1-150; npx electron --no-sandbox test/live/game.js live-out 5 level-late nothing shop item-two microwave'
+          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; dist/*.AppImage & sleep 8; pgrep -af "[b]onkwise" | cut -c1-150; npx electron --no-sandbox test/live/game.js live-out 5 level-late nothing shop item-two microwave microwave-two'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -52,7 +52,7 @@ jobs:
           path: live-out/*.png
       - uses: actions/upload-artifact@v4
         with:
-          name: megabonk-overlay-${{ runner.os }}
+          name: bonkwise-${{ runner.os }}
           path: |
             dist/*.exe
             dist/*.AppImage
@@ -64,6 +64,6 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: megabonk-overlay-*, merge-multiple: true }
+        with: { pattern: bonkwise-*, merge-multiple: true }
       - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes *.exe *.AppImage
         env: { GH_TOKEN: '${{ github.token }}' }

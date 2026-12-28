@@ -1,6 +1,6 @@
-# Megabonk overlay
+# <img src="src/ui/icon.png" width="40" alt=""> Bonkwise
 
-Shows Take, Okay or Weak beside each level-up, shrine reward, item offer and shop item, and tells you when Refresh, Banish or Skip is the better move. At a microwave it picks the item worth cloning. While you play, a small panel under the game's goal says what to focus on: a chest you can afford, the boss portal when time runs short, or what your build needs. It looks at the game's window, reads the offers and your build, and works out what helps most. It isn't a mod and doesn't touch the game.
+An overlay for Megabonk. It shows Take, Okay or Weak beside each level-up, shrine reward, item offer and shop item, and tells you when Refresh, Banish or Skip is the better move. At a microwave it picks the item worth cloning. While you play, a small panel under the game's goal says what to focus on: a chest you can afford, the boss portal when time runs short, or what your build needs. It looks at the game's window, reads the offers and your build, and works out what helps most. It isn't a mod and doesn't touch the game.
 
 ![Badges beside a shop's items](preview.png)
 
@@ -10,7 +10,7 @@ Shows Take, Okay or Weak beside each level-up, shrine reward, item offer and sho
 | --- | --- |
 | Windows 10/11 | Download the `.exe` from [Releases](../../releases) and run it. It isn't signed, so Windows will warn you the first time. |
 | Linux, X11 or Wayland | Download the `.AppImage` from [Releases](../../releases), make it executable and run it. It needs FUSE 2 (`libfuse2` on Ubuntu and Debian). On Wayland, XWayland has to be on (it usually is). |
-| NixOS | `nix run git+ssh://git@github.com/fstabber/megabonk-overlay` |
+| NixOS | `nix run git+ssh://git@github.com/fstabber/bonkwise` |
 
 Then play. The badges appear when an offer screen opens and go away with it.
 
@@ -39,6 +39,7 @@ Every push to `main` and every pull request is tested and built on Windows and L
 | `src/platform` | Finds the game's window and copies its pixels: one file for Windows, one for Linux |
 | `src/watcher.js` | Checks for an offer screen and asks `core` about it |
 | `src/main.js`, `src/ui` | The badge window and the tray icon |
+| `tools/icon.js` | Draws the app's icon |
 | `tools/simulate.js` | Plays random runs with different rules and compares them; use it before changing how offers are rated |
 | `tools/build-data.py` | Rebuilds the icon and letter templates from your game install after an update (needs UnityPy and Pillow) |
 

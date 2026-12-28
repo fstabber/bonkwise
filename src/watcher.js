@@ -8,7 +8,7 @@ const platform = require('./platform');
 const [, , saveFile, startMode, overlayWindow] = process.argv, port = process.parentPort;
 platform.prepareOverlay(+overlayWindow);
 // Linux: window class (Proton uses the Steam app number). Windows: program name.
-const GAME = process.env.MEGABONK_OVERLAY_GAME ? new RegExp(process.env.MEGABONK_OVERLAY_GAME, 'i') : /^(megabonk|steam_app_3405340)/i;
+const GAME = process.env.BONKWISE_GAME ? new RegExp(process.env.BONKWISE_GAME, 'i') : /^(megabonk|steam_app_3405340)/i;
 let mode = startMode || 'fine', again = false, focusOn = process.argv[5] !== 'off';
 port.on('message', e => { if (e.data.mode) { mode = e.data.mode; again = true; } if (e.data.focus) focusOn = e.data.focus === 'on'; });
 
