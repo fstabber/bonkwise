@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { ItemName, TomeName, UnratedItem, WeaponName } from './data.ts';
+import type { ItemName, TomeName, Unrated, WeaponName } from './data.ts';
 import { goalFont, menuFont } from './font.ts';
 import type { Icon, Icons, Kind, Names } from './icons.ts';
 import type { Fonts } from './text.ts';
@@ -57,7 +57,7 @@ export const PICTURES = {
     DurationTome: 'Duration Tome',
     EvasionTome: 'Evasion Tome',
     GoldenTome: 'Golden Tome',
-    HealthTome: 'Health Tome',
+    HealthTome: 'HP Tome',
     KnockbackTome: 'Knockback Tome',
     LuckTome: 'Luck Tome',
     PrecisionTome: 'Precision Tome',
@@ -157,7 +157,7 @@ export const PICTURES = {
     ToxicBarrel: 'Toxic Barrel',
     'Unstable Transfusion': 'Unstable Transfusion',
     itemClover: 'Clover',
-  } satisfies Record<string, ItemName | UnratedItem>,
+  } satisfies Record<string, ItemName | Unrated>,
 } as const;
 const PICTURE_COUNT = sum(Object.values(PICTURES).map((names) => Object.keys(names).length));
 

@@ -1,5 +1,5 @@
 // Recognises weapons, tomes and items by their icons.
-import type { ItemName, TomeName, UnratedItem, WeaponName } from './data.ts';
+import type { ItemName, TomeName, Unrated, WeaponName } from './data.ts';
 import type { Picture } from './picture.ts';
 import { byteAt } from './util.ts';
 
@@ -7,7 +7,7 @@ import { byteAt } from './util.ts';
 export interface Names {
   w: WeaponName;
   t: TomeName;
-  i: ItemName | UnratedItem;
+  i: ItemName | Unrated;
 }
 export type Kind = keyof Names;
 /** px: 32x32 RGBA. */

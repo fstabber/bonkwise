@@ -1,10 +1,11 @@
 // Reads the offers themselves: cards, shrine rewards and the microwave's items.
-import type { ItemName, Stat, UnratedItem, WeaponStat } from './data.ts';
+import type { ItemName, Stat, Unrated, WeaponStat } from './data.ts';
 import { matchIcon } from './icons.ts';
 import {
   CORNER_NAMES,
   RARITY_NAMES,
   STAT_NAMES,
+  TOME_OF_STAT,
   UPGRADES,
   WEAPON_STAT_NAMES,
   closest,
@@ -134,9 +135,12 @@ function readCard(im: Picture, cy: number, screen: CardScreen): Card | null {
   }
   const lvl = screen === 'level' && rightRow ? readLevel(right, rightRow) : null;
   const printed = screen === 'level' ? lines : [];
-  return upgrade.k === 'w'
-    ? { ...upgrade, rarity, lvl, stats: readStatLines(im, cy, printed, WEAPON_STAT_NAMES) }
-    : { ...upgrade, rarity, lvl, stats: readStatLines(im, cy, printed, STAT_NAMES) };
+  if (upgrade.k === 'w')
+    return { ...upgrade, rarity, lvl, stats: readStatLines(im, cy, printed, WEAPON_STAT_NAMES) };
+  const stats = readStatLines(im, cy, printed, STAT_NAMES);
+  // one misread letter turns HP Tome into XP Tome, so a name that isn't quite right gives way to the printed stat
+  const byStat = hit.s < 1 && stats[0] ? TOME_OF_STAT.get(stats[0].k) : undefined;
+  return { ...upgrade, n: byStat ?? upgrade.n, rarity, lvl, stats };
 }
 
 /** Where the middle of three cards usually is, in layout units. */
@@ -211,7 +215,7 @@ export function readShrine(im: Picture, header: Bar): Offers {
 const BOX: Rgb = [13, 13, 13];
 /** The microwave's items: the dark box in the middle of the panel, up to seven in a row and centred when there are fewer. Its height depends on the number of rows. */
 export function readMicrowave(im: Picture): {
-  items: (ItemName | UnratedItem | null)[];
+  items: (ItemName | Unrated | null)[];
   price: number | null;
 } {
   const { s } = im;
@@ -244,7 +248,7 @@ export function readMicrowave(im: Picture): {
 
   const columns = Math.min(7, Math.round((b - a - 76 * s) / (88.6 * s)) + 1);
   const first = (a + b) / 2 - (88.6 * s * (columns - 1)) / 2;
-  const items: (ItemName | UnratedItem | null)[] = [];
+  const items: (ItemName | Unrated | null)[] = [];
   for (let r = 0; top + (60 + 88.5 * r + 38) * s < bottom; r++)
     for (let c = 0; c < columns; c++) {
       const m = matchIcon(im, first + 88.6 * c * s, top + (60 + 88.5 * r) * s, 68 * s, 'i');

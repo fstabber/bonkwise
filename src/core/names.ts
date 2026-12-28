@@ -1,6 +1,6 @@
 // Finds the closest known name for text that may have a few misread letters.
-import { ITEMS, RARITIES, STATS, TOMES, UNRATED_ITEMS, WEAPONS, WEAPON_STATS } from './data.ts';
-import type { Rarity, Stat, WeaponStat } from './data.ts';
+import { ITEMS, RARITIES, STATS, TOMES, UNRATED, WEAPONS, WEAPON_STATS } from './data.ts';
+import type { Rarity, Stat, TomeName, WeaponStat } from './data.ts';
 import type { Kind, Names } from './icons.ts';
 import { keysOf } from './util.ts';
 
@@ -43,8 +43,12 @@ export const UPGRADES: ReadonlyMap<string, Named> = new Map<string, Named>([
   ...keysOf(ITEMS).map((n) => [norm(n), { k: 'i', n }] as const),
   ['bloodtome', { k: 't', n: 'Bloody Tome' }],
   ['regenerationtome', { k: 't', n: 'Regen Tome' }],
-  ...UNRATED_ITEMS.map((n) => [norm(n), { k: 'i', n }] as const),
+  ...UNRATED.map((n) => [norm(n), { k: 'i', n }] as const),
 ]);
+/** Each tome raises one stat of its own, so the stat tells which tome it is. */
+export const TOME_OF_STAT: ReadonlyMap<Stat | null, TomeName> = new Map(
+  keysOf(TOMES).map((n) => [TOMES[n].stat, n]),
+);
 export const WEAPON_STAT_NAMES: ReadonlyMap<string, WeaponStat> = new Map<string, WeaponStat>([
   ...keysOf(WEAPON_STATS).map((k) => [norm(WEAPON_STATS[k]), k] as const),
   ['projectiles', 'proj'],

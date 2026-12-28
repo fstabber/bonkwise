@@ -17,7 +17,7 @@ import type {
   StatChanges,
   Tier,
   TomeName,
-  UnratedItem,
+  Unrated,
   WeaponChanges,
   WeaponName,
   WeaponStats,
@@ -154,7 +154,7 @@ function follow(run: Run, r: Surroundings, offers: readonly (Card | null)[], mod
 
 interface UnratedOffer {
   k: 'unrated';
-  n: UnratedItem;
+  n: Unrated;
 }
 type Seen = Offer | UnratedOffer | null;
 
@@ -284,8 +284,12 @@ export function planner(S: Build): Planner {
     const worth = o.k === 'w' ? weaponPotential(o.n) : tomePotential(o.n);
     return PLAN.slot * Math.max(0, usualNew(o.k) * PLAN.sure - worth);
   };
-  const value = (o: Offer, e = evaluate(S, o)) =>
-    e.score - (e.isNew && (o.k === 'w' || o.k === 't') ? slotCost(o) : 0);
+  const value = (o: Offer, e = evaluate(S, o)) => {
+    if (!e.isNew || (o.k !== 'w' && o.k !== 't')) return e.score;
+    // a new tome keeps its slot for the whole run, so how players rank it counts too, as it does for a new weapon
+    const weight = o.k === 't' && e.score > 0 ? TOME_TIER_WEIGHT[TOMES[o.n].tier] : 1;
+    return e.score * weight - slotCost(o);
+  };
 
   let names: { n: string; v: number }[] | undefined;
   const average = () => {

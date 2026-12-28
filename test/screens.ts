@@ -69,6 +69,20 @@ const EXPECT: Record<string, Expected> = {
       build: ['Revolver 1', '', ''],
     },
   },
+  'level-hp-tome': {
+    offers: [
+      ['t', 'HP Tome', 'hp', 0, 25, null, 'New'],
+      ['t', 'XP Tome', 'xp', 0, 0.07, null, 'New'],
+      ['t', 'Armor Tome', 'armor', 0, 0.12, null, 'New'],
+    ],
+    around: {
+      stats: { hp: 43, cc: 0.04, move: 1.22, xp: 1.1, silver: 1.1, pmul: 1.1 },
+      gold: 18,
+      level: 3,
+      buttons: { banish: 1, skip: 2, refresh: 0 },
+      build: ['Revolver 2,Lightning Staff 1', '', 'Turbo Socks 1,Cursed Doll 1,Time Bracelet 1'],
+    },
+  },
   'level-new-weapons': {
     offers: [
       ['w', 'Bow', null, 'New'],

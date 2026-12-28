@@ -7,7 +7,7 @@ import type {
   ItemName,
   Stat,
   TomeName,
-  UnratedItem,
+  Unrated,
   WeaponName,
   WeaponStat,
 } from '../src/core/data.ts';
@@ -45,7 +45,7 @@ const tome = (n: TomeName, stats: Printed<Stat> = [], more: Partial<TomeCard> = 
   stats: printed(stats),
   ...more,
 });
-const item = (n: ItemName | UnratedItem, more: Partial<ItemCard> = {}): ItemCard => ({
+const item = (n: ItemName | Unrated, more: Partial<ItemCard> = {}): ItemCard => ({
   k: 'i',
   n,
   rarity: 'Common',
@@ -167,6 +167,19 @@ test('headlines and unreadable cards', () => {
   const all = [pricey('Big Bonk'), pricey('Giant Fork'), pricey('Key')];
   const s = see(create(), one, all, { screen: 'shop', gold: 20 });
   assert.deepEqual([s.head, s.cards[1]?.n], ['Leave for now', '155 more gold']);
+});
+
+test('a first tome is the one players rate highest when the points are close', () => {
+  const build = inv([
+    ['Revolver', 2],
+    ['Lightning Staff', 1],
+  ]);
+  const health = tome('HP Tome', [['hp', 0, 25]]);
+  const armor = tome('Armor Tome', [['armor', 0, 0.12]]);
+  const xp = tome('XP Tome', [['xp', 0, 0.07]]);
+  assert.deepEqual(words(see(create(), build, [health, xp, armor])), ['Okay', 'Take', 'Okay']);
+  const [first] = see(create(), build, [item('Gamba Tome'), xp, armor]).cards;
+  assert.equal(first?.s, 'Not in my data yet');
 });
 
 const lateBuild = inv(

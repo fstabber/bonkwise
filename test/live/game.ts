@@ -20,8 +20,13 @@ const { PICTURES = path.join(import.meta.dirname, '../fixtures'), GRIM } = proce
 
 /** Where the best card is, in layout units. Other pictures should have no green badge. */
 const BEST: Partial<Record<string, number>> = {
+  'level-start': 544,
+  'level-new-weapons': 367,
+  'level-upgrades': 367,
+  'level-hp-tome': 544,
   'level-late': 367,
   shop: 569,
+  shrine: 376,
   'item-two': 480,
   'level-many-items': 544,
   microwave: 400,

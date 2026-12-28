@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PICTURES } from '../src/core/assets.ts';
-import type { ItemName, TomeName, UnratedItem } from '../src/core/data.ts';
+import type { ItemName, TomeName, Unrated } from '../src/core/data.ts';
 import { bounds, coverage, outlines } from '../src/core/font.ts';
 import { image } from '../src/core/picture.ts';
 import type { Picture, Rgb } from '../src/core/picture.ts';
@@ -250,6 +250,8 @@ class Canvas {
 
 interface FakeCard {
   n: TomeName;
+  /** The printed name, if it is to be misspelled. */
+  title?: string;
   rarity: string;
   lvl: string;
   stat: string;
@@ -259,12 +261,12 @@ interface FakeCard {
 function level(width: number, cards: readonly FakeCard[]): Picture {
   const p = new Canvas(width);
   p.panel('UPGRADE OFFERS');
-  for (const [i, { n, rarity, lvl, stat, from, to }] of cards.entries()) {
+  for (const [i, { n, title = n, rarity, lvl, stat, from, to }] of cards.entries()) {
     const y = 367 + 177 * i;
     p.rect(660, y - 89, 680, 160, [14, 44, 34]);
     p.picture(n, 745, y + 4, 90);
     p.write(rarity, 700, y - 57, 16.5, TAN);
-    p.write(n, 830, y - 27, 20.5);
+    p.write(title, 830, y - 27, 20.5);
     p.write(lvl, 1235, y - 45, 17.5, TAN);
     const label = p.write(`${stat}:`, 830, y + 8, 16.5, TAN);
     const arrow = p.write(from, label + 8, y + 8, 16.5);
@@ -274,7 +276,7 @@ function level(width: number, cards: readonly FakeCard[]): Picture {
 }
 export function microwave(
   width: number,
-  names: readonly (ItemName | UnratedItem)[],
+  names: readonly (ItemName | Unrated)[],
   price: string,
 ): Picture {
   const p = new Canvas(width);
@@ -332,6 +334,17 @@ export const screens = (width: number) => ({
       stat: 'Silver Gain',
       from: '1.1x',
       to: '1.2x',
+    },
+  ]),
+  'fake-misread': level(width, [
+    {
+      n: 'HP Tome',
+      title: 'NP Tome',
+      rarity: 'New',
+      lvl: 'NEW',
+      stat: 'Max HP',
+      from: '0',
+      to: '25',
     },
   ]),
   'fake-microwave': microwave(width, ['Key', 'Moldy Cheese', 'Golden Shield'], '87'),

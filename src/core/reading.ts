@@ -5,7 +5,7 @@ import type {
   Stat,
   StatChanges,
   TomeName,
-  UnratedItem,
+  Unrated,
   WeaponName,
   WeaponStat,
 } from './data.ts';
@@ -32,7 +32,7 @@ export interface TomeCard extends UpgradeCard {
 }
 export interface ItemCard {
   k: 'i';
-  n: ItemName | UnratedItem;
+  n: ItemName | Unrated;
   rarity: Rarity | 'New';
   /** Only in a shop. */
   price: number | null;
@@ -54,7 +54,7 @@ export interface Slot<N> {
 export interface Inventory {
   weapons: Slot<WeaponName>[];
   tomes: Slot<TomeName>[];
-  items: { n: ItemName | UnratedItem; c: number }[];
+  items: { n: ItemName | Unrated; c: number }[];
   slotsW: number;
   slotsT: number;
 }
@@ -77,7 +77,7 @@ export interface OfferReading extends Surroundings {
 }
 export interface MicrowaveReading extends Surroundings {
   screen: 'microwave';
-  items: (ItemName | UnratedItem | null)[];
+  items: (ItemName | Unrated | null)[];
   price: number | null;
 }
 /** Where things are, in pixels. */

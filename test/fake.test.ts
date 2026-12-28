@@ -110,6 +110,13 @@ for (const width of [1920, 2560, 3840]) {
     assert.deepEqual(best(shown['fake-level']), ['Take', 544]);
     assert.deepEqual(best(shown['fake-microwave']), ['Clone', 400]);
   });
+  test(`a misread letter does not make it another tome at ${width} pixels wide`, () => {
+    const [first] = readAs(shown['fake-misread'], 'level').offers;
+    assert.deepEqual(first && [first.n, first.k === 't' && first.stats], [
+      'HP Tome',
+      [{ k: 'hp', from: 0, to: 25 }],
+    ]);
+  });
   test(`reads the stand-in while playing at ${width} pixels wide`, () => {
     const im = shown['fake-playing'];
     const hud = must(readHud(im, im), 'a run');

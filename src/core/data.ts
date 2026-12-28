@@ -170,7 +170,7 @@ const TOME_TABLE = {
   'Luck Tome': { stat: 'luck', step: 0.07, tier: 'S' },
   'Agility Tome': { stat: 'move', step: 0.15, tier: 'A' },
   'Size Tome': { stat: 'size', step: 0.1, tier: 'B' },
-  'Health Tome': { stat: 'hp', step: 25, tier: 'B' },
+  'HP Tome': { stat: 'hp', step: 25, tier: 'B' },
   'Shield Tome': { stat: 'shield', step: 25, tier: 'B' },
   'Armor Tome': { stat: 'armor', step: 0.12, tier: 'B' },
   'Bloody Tome': { stat: 'ls', step: 0.1, tier: 'B' },
@@ -292,15 +292,18 @@ const ITEM_TABLE = {
 export type ItemName = keyof typeof ITEM_TABLE;
 export const ITEMS: Readonly<Record<ItemName, ItemInfo>> = ITEM_TABLE;
 
-/** Items the app can recognise but has no rating for yet. */
-export const UNRATED_ITEMS = [
+/** Items and tomes the app can recognise but has no rating for yet. */
+export const UNRATED = [
+  'Balance Tome',
+  'Gamba Tome',
+  'Hoarder Tome',
   "Bob's Light",
   'Old Mask',
   'Pumpkin',
   'Snek',
   "Wizard's Hat",
 ] as const;
-export type UnratedItem = (typeof UNRATED_ITEMS)[number];
+export type Unrated = (typeof UNRATED)[number];
 
 interface CharacterInfo {
   readonly weapon: WeaponName;
@@ -353,7 +356,7 @@ export const KNOWN_FROM_START: readonly (WeaponName | TomeName)[] = [
   'Damage Tome',
   'Evasion Tome',
   'Golden Tome',
-  'Health Tome',
+  'HP Tome',
   'Knockback Tome',
   'Precision Tome',
   'Projectile Speed Tome',
