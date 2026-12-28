@@ -10,12 +10,12 @@ const stop = e => { console.error(e); app.exit(1); }; // never wait on an error 
 process.on('uncaughtException', stop); process.on('unhandledRejection', stop); setTimeout(() => stop('took too long'), (names.length * seconds + 40) * 1000);
 app.commandLine.appendSwitch('force-device-scale-factor', '1'); app.disableHardwareAcceleration();
 app.setPath('userData', path.join(out, 'game-profile'));
-const BEST = { 'level-late': 0, shop: 1 }; let failed = false; // card with the best offer, counted from 0
-/** Which card has the green badge beside it, or -1. */
+const BEST = { 'level-late': 367, shop: 569, 'item-two': 480, 'level-many-items': 544, microwave: 400 }; let failed = false; // where the best card is, in layout units
+/** Height of the green badge in layout units, or null. */
 function bestBadge(img) {
   const { width: w, height: h } = img.getSize(), d = img.toBitmap(), s = w / 2000; let n = 0, sum = 0;
   for (let y = 0; y < h; y++) for (let x = Math.round(1400 * s); x < 1580 * s; x++) { const i = 4 * (y * w + x); if (Math.abs(d[i] - 56) < 8 && Math.abs(d[i + 1] - 90) < 8 && Math.abs(d[i + 2] - 29) < 8) { n++; sum += y; } }
-  return n < 1500 * s * s ? -1 : Math.round((sum / n / s - 380) / 177);
+  return n < 1500 * s * s ? null : Math.round(sum / n / s);
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 app.whenReady().then(async () => {
@@ -30,8 +30,8 @@ app.whenReady().then(async () => {
     const file = path.join(out, n + '.png');
     if (process.env.GRIM) require('child_process').execFileSync('grim', [file]); // Wayland doesn't let apps photograph the desktop
     else { const [s] = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } }); fs.writeFileSync(file, s.thumbnail.toPNG()); }
-    const found = bestBadge(nativeImage.createFromPath(file)), want = BEST[n] ?? -1; if (found !== want) failed = true;
-    console.log(`${found === want ? 'ok' : 'FAILED'}: ${n}, "Take" beside card ${found + 1 || 'none'}, expected ${want + 1 || 'none'}`);
+    const found = bestBadge(nativeImage.createFromPath(file)), want = BEST[n] ?? null, ok = want === null ? found === null : found !== null && Math.abs(found - want) < 30; if (!ok) failed = true;
+    console.log(`${ok ? 'ok' : 'FAILED'}: ${n}, "Take" at ${found ?? 'nowhere'}, expected ${want ?? 'nowhere'}`);
   }
   app.exit(failed ? 1 : 0);
 });

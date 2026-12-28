@@ -34,6 +34,16 @@ function region(im, x0, y0, x1, y1, white) {
   let hi = 255; acc = 0; while (hi > 0 && (acc += hist[hi]) < w * h * .01) hi--;
   return { im, x0, y0, w, h, v, bg, hi };
 }
+/** Wipes loose pieces lower than minH from a white-only region: bits of the icon behind the text. */
+function tidy(R, minH) {
+  const { v, w, h, bg } = R, seen = new Uint8Array(w * h);
+  for (let i = 0; i < v.length; i++) {
+    if (seen[i] || v[i] <= bg) continue; const part = [i]; seen[i] = 1; let lo = h, hi = 0;
+    for (let k = 0; k < part.length; k++) { const x = part[k] % w, y = part[k] / w | 0; if (y < lo) lo = y; if (y > hi) hi = y; for (let b = Math.max(0, y - 1); b <= y + 1 && b < h; b++) for (let a = Math.max(0, x - 1); a <= x + 1 && a < w; a++) { const j = b * w + a; if (!seen[j] && v[j] > bg) { seen[j] = 1; part.push(j); } } }
+    if (hi - lo + 1 < minH) for (const j of part) v[j] = 0;
+  }
+  return R;
+}
 /** Rows of text inside a region, as [y0, y1) pairs. */
 function rows(R, minH) {
   const thr = R.bg + (R.hi - R.bg) * .5, out = []; let s = -1;
@@ -129,7 +139,7 @@ for (const i of ICONS) if (i.k !== 'x' && !NAMES[norm(i.n)]) NAMES[norm(i.n)] = 
 Object.assign(NAMES, { thornstome: { k: 't', n: 'Thorns Tome' }, bloodtome: { k: 't', n: 'Bloody Tome' }, regenerationtome: { k: 't', n: 'Regen Tome' }, dragonsbreath: { k: 'w', n: "Dragon's Breath" } });
 const WSTAT = dict(E.WS, v => v[0]), GSTAT = dict(E.GS, v => v[0]), RARS = dict(E.RAR);
 Object.assign(WSTAT, { critchance: 'cc', critdamage: 'cd', projectiles: 'proj', bounces: 'bounce', projectilebounce: 'bounce' });
-const SCREENS = { upgradeoffers: 'level', shadyguyshop: 'shop', chargeshrine: 'shrine' };
+const SCREENS = { upgradeoffers: 'level', shadyguyshop: 'shop', chargeshrine: 'shrine', itemoffers: 'item', microwave: 'microwave' }; // item: from a Moai, one to three cards
 /** "32%" -> .32, "1.4x" -> 1.4, "175" -> 175 */
 function num(s) { const m = String(s).replace(/\s/g, '').match(/^\+?(-?\d+(?:\.\d+)?)(%|x)?$/); return m ? +(m[1] / (m[2] === '%' ? 100 : 1)).toFixed(5) : null; }
 
@@ -161,7 +171,7 @@ function matchIcon(im, cx, cy, size, kinds, trace, covered) {
   }
   s0.sort((a, b) => b[0] - a[0]);
   const other = n => (s0.find(x => x[1].n !== n) || [0])[0];
-  for (const [, ic, at] of s0.slice(0, 5)) for (const f of [.95, 1, 1.05]) for (const ex of [-.75, 0, .75]) for (const ey of [-.75, 0, .75]) { const r = tryAt(ic, (at[0] + ex) * im.s, (at[1] + ey) * im.s, at[2] * f); if (r > best.s) best = { s: r, n: ic.n, k: ic.k, at: [at[0] + ex, at[1] + ey, f] }; }
+  for (const [, ic, at] of s0.slice(0, 5)) if (at) for (const f of [.95, 1, 1.05]) for (const ex of [-.75, 0, .75]) for (const ey of [-.75, 0, .75]) { const r = tryAt(ic, (at[0] + ex) * im.s, (at[1] + ey) * im.s, at[2] * f); if (r > best.s) best = { s: r, n: ic.n, k: ic.k, at: [at[0] + ex, at[1] + ey, f] }; }
   best.sure = best.s > .75 || best.s > .45 && best.s - other(best.n) > .15; // from level 10 the text wraps and covers the icon, so a clear lead counts too
   if (trace) best.next = s0.slice(0, 4).map(x => x[1].n + ' ' + x[0].toFixed(2));
   return best;
@@ -186,7 +196,8 @@ function number(R, y0, y1, gs, font, cap) {
   const sub = region(R.im, R.x0 + gs[0].a - 2, R.y0 + y0 - 1, R.x0 + gs[gs.length - 1].b + 2, R.y0 + y1 + 1);
   sub.bg = R.bg; sub.hi = Math.max(sub.hi, R.bg + 60); const L = readLine(sub, 0, sub.h, font, cap, DIGITS); return num(L.text);
 }
-function readCard(im, cy, shop) {
+function readCard(im, cy, screen) {
+  const shop = screen === 'shop';
   const s = im.s, R = region(im, 826 * s, (cy - 62) * s, 1218 * s, (cy + 60) * s), out = { rarity: 'Common', stats: [], raw: [] };
   const rs = rows(R, 9 * s); if (!rs.length) return null;
   const nameCap = 20.5 * s; let L = readLine(R, rs[0][0], rs[0][1], 'alagard', nameCap);
@@ -194,12 +205,12 @@ function readCard(im, cy, shop) {
   const top = region(im, 640 * s, (cy - 80) * s, 850 * s, (cy - 54) * s); const tr = rows(top, 8 * s);
   if (tr.length) { const q = readLine(top, tr[0][0], tr[0][1], 'alagard', 16.5 * s); out.raw.push(q.text); const m = closest(q.text, { ...RARS, new: 'New' }, .55); if (m) out.rarity = m.v; }
   const right = region(im, 1190 * s, (cy - 74) * s, 1318 * s, (cy - 38) * s), rr = rows(right, 9 * s);
-  if (rr.length) {
+  if (rr.length && screen !== 'item') {
     const q = readLine(right, rr[0][0], rr[0][1], 'alagard', 17.5 * s, shop ? new Set('0123456789') : new Set('LVNEW0123456789')); out.raw.push(q.text);
     if (shop) { const last = q.glyphs.map(g => tone(g.rgb)).lastIndexOf('tan'); out.price = +q.glyphs.slice(last + 1).map(g => g.c).join('').replace(/\D/g, '') || null; out.afford = R.hi > 205; }
     else if (/^L/.test(q.text)) { const g = q.glyphs, i = g.findIndex((x, k) => k && x.a - g[k - 1].b > q.cap * .3); out.lvl = i > 0 ? number(right, rr[0][0], rr[0][1], g.slice(i), 'alagard', q.cap) : null; }
   }
-  if (!shop) {
+  if (screen === 'level') {
     const R2 = region(im, 826 * s, (cy - 62) * s, 1330 * s, (cy + 60) * s);
     for (const [a, b] of rs.slice(1)) {
       const capS = 16.5 * s, q = readLine(R2, a, b, 'alagard', capS); out.raw.push(q.text); const p = statLine(q, capS);
@@ -236,9 +247,9 @@ function readStats(im) {
   return { g, raw };
 }
 function readInventory(im, trace) {
-  const s = im.s, hd = headerAt(im, 500, 250, 520); if (!hd) return null;
+  const s = im.s, hd = headerAt(im, 500, 90, 520); if (!hd) return null; // the panel starts higher with every extra row of items
   const y0 = hd.mid / s, out = { weapons: [], tomes: [], items: [], slotsW: 0, slotsT: 0, raw: [] };
-  const count = (cx, cy) => { const R = region(im, (cx - 31) * s, (cy + 15) * s, (cx + 33) * s, (cy + 37) * s, true), rs = rows(R, 7 * s); if (!rs.length) return null; const r = rs.sort((a, b) => b[1] - b[0] - a[1] + a[0])[0]; const L = readLine(R, r[0], r[1], 'alagard', 14.5 * s, new Set('LVx0123456789')); out.raw.push(L.text); return L.text; };
+  const count = (cx, cy) => { const R = tidy(region(im, (cx - 31) * s, (cy + 15) * s, (cx + 33) * s, (cy + 37) * s, true), 6.5 * s), rs = rows(R, 7 * s); if (!rs.length) return null; const r = rs.sort((a, b) => b[1] - b[0] - a[1] + a[0])[0]; const L = readLine(R, r[0], r[1], 'alagard', 14.5 * s, new Set('LVx0123456789')); out.raw.push(L.text); return L.text; };
   const digits = (t, mark) => { const m = t && t.match(mark ? /x(\d+)$/ : /(\d+)$/); return m ? +m[1] : null; };
   const filled = (cx, cy) => { let lo = 255, hi = 0; for (let y = cy - 22; y < cy + 10; y += 2) for (let x = cx - 22; x < cx + 22; x += 2) { const i = 3 * (Math.round(y * s) * im.w + Math.round(x * s)), m = Math.max(im.d[i], im.d[i + 1], im.d[i + 2]); if (m > hi) hi = m; if (m < lo) lo = m; } return hi > 85 ? 'icon' : lo < 16 && hi - lo > 12 ? 'lock' : 'empty'; };
   for (const [key, kind, dy] of [['weapons', 'w', 142], ['tomes', 't', 288.5]]) for (let i = 0; i < 4; i++) {
@@ -259,12 +270,65 @@ function readInventory(im, trace) {
 }
 function readGold(im) { const s = im.s, R = region(im, 415 * s, 45 * s, 540 * s, 82 * s, true), rs = rows(R, 8 * s); if (!rs.length) return null; const L = readLine(R, rs[0][0], rs[0][1], 'alagard', 17 * s, new Set('0123456789')); return L.text && L.cost < .55 ? +L.text.replace(/\D/g, '') : null; }
 
-function readRefresh(im) {
-  const s = im.s, i = 3 * (Math.round(922 * s) * im.w + Math.round(1153 * s)); if (im.d[i + 2] < im.d[i] * 1.5 + 15) return null; // no blue button here
-  const R = region(im, 1130 * s, 863 * s, 1176 * s, 886 * s, true), rs = rows(R, 8 * s); if (!rs.length) return null;
-  const L = readLine(R, rs[0][0], rs[0][1], 'alagard', 15.5 * s, new Set('0123456789')); return L.text && L.cost < .55 ? +L.text.replace(/\D/g, '') : null;
+/** The microwave's items: the dark box in the middle of the panel, up to seven in a row. Its height depends on the number of rows. */
+function readMicrowave(im) {
+  const s = im.s, box = (x, y) => near(im, x, y, 13, 13, 13, 3), out = { offers: [], price: null }, mid = 1000 * s; let top = Math.round(280 * s), left, right, bottom;
+  const wide = y => { for (let x = mid - 40 * s; x < mid + 40 * s; x += 2) if (!box(x, y)) return false; return true; };
+  while (top < 800 * s && !(wide(top) && wide(top + 6 * s))) top++; if (top >= 800 * s) return out;
+  const y = top + 3 * s; /* above the marker around the chosen item */ for (left = mid; left > 620 * s && box(left - 1, y);) left--; for (right = mid; right < 1380 * s && box(right + 1, y);) right++;
+  for (bottom = y; bottom < 850 * s && box(left + 4 * s, bottom + 1);) bottom++;
+  for (let r = 0; top + (60 + 88.5 * r + 38) * s < bottom; r++) for (let c = 0; left + (62 + 88.6 * c + 38) * s < right; c++) {
+    const m = matchIcon(im, left + (62 + 88.6 * c) * s, top + (60 + 88.5 * r) * s, 68 * s, ['i']); if (m.s < .3) continue; // nothing in this place
+    out.offers.push(m.sure ? { k: 'i', n: m.n } : { n: null });
+  }
+  const R = region(im, 900 * s, bottom + 20 * s, 1100 * s, bottom + 58 * s), row = rows(R, 9 * s)[0], L = row && readLine(R, row[0], row[1], 'alagard', 17.5 * s, new Set('0123456789,'));
+  if (L) { const coin = L.glyphs.map(g => tone(g.rgb)).lastIndexOf('tan'); out.price = +L.glyphs.slice(coin + 1).map(g => g.c).join('').replace(/\D/g, '') || null; }
+  return out;
+}
+/** How often Banish, Skip and Refresh can still be used. A button that isn't there is left out. */
+function readButtons(im) {
+  const s = im.s, y = Math.round(918 * s), out = {}, colour = x => { const i = 3 * (y * im.w + x), [r, g, b] = [im.d[i], im.d[i + 1], im.d[i + 2]], m = Math.max(r, g, b) - 15; return m > g * 1.5 && m > b * 1.5 ? 'banish' : m > r * 1.4 && m > b * 1.3 ? 'skip' : m > r * 1.5 && b > g * 1.3 ? 'refresh' : ''; };
+  for (let x = Math.round(630 * s), a = x, was = ''; x < 1375 * s; x++) {
+    const c = colour(x); if (c === was) continue;
+    if (was && x - a > 60 * s && !(was in out)) {
+      const mid = (a + x) / 2, R = region(im, mid - 26 * s, 863 * s, mid + 26 * s, 886 * s, true), r = rows((R.hi = 215, R), 1), a0 = r.length && r[0][0], b0 = r.length && r[r.length - 1][1]; // thin strokes may split a digit into rows
+      const L = b0 - a0 > 9 * s && readLine(R, a0, b0, 'alagard', 15.5 * s, new Set('0123456789')); out[was] = L && L.text && L.cost < .65 ? +L.text.replace(/\D/g, '') : 0;
+    }
+    a = x; was = c;
+  }
+  return out;
+}
+/** Character level from the top right corner, or null. */
+function readLevel(im) {
+  const s = im.s, R = region(im, 1800 * s, 42 * s, 1990 * s, 90 * s, true), r = rows(R, 20 * s)[0]; if (!r) return null;
+  const L = readLine(R, r[0], r[1], 'alagard', 29 * s, new Set('LV0123456789')), m = L.cost < .5 && L.text.match(/^LVL (\d+)$/); return m ? +m[1] : null;
+}
+/** What the screen shows while you play: {time, left, gold, price, level, hp, shield, goal, below}; null when this isn't a run.
+ *  top: the strip along the top, side: the left edge. Both start in the corner, so the same coordinates work. */
+function readHud(top, side) {
+  const s = top.s, text = (im, x0, y0, x1, y1, cap, set, font = 'alagard') => { const R = region(im, x0 * s, y0 * s, x1 * s, y1 * s, true), r = rows(R, cap * .5 * s)[0], L = r && readLine(R, r[0], r[1], font, cap * s, set && new Set(set)); return L && L.cost < .55 ? L.text : ''; };
+  const clock = t => { const m = t.match(/^(\d{1,2}):(\d\d)(?:\D|$)/); return m ? 60 * m[1] + +m[2] : null; }, whole = t => { const m = t.match(/(\d{1,3}(?:[,.]\d{3})*|\d+)$/); return m ? +m[1].replace(/\D/g, '') : null; };
+  const time = clock(text(top, 56, 42, 170, 82, 17.5, '0123456789:')), left = clock(text(top, 900, 40, 1100, 92, 24, '0123456789:'));
+  if (time == null) return null;
+  const bar = (y, is) => { let end = 24; for (let x = 24; x <= 278; x++) { const i = 3 * (Math.round(y * s) * side.w + Math.round(x * s)); if (is(side.d[i], side.d[i + 1], side.d[i + 2])) end = x; } return Math.round((end - 24) / 254 * 100) / 100; }; // where the colour ends: the numbers cover part of it
+  const hp = bar(136, (r, g, b) => r > 150 && g < 60 && b < 60), shield = bar(105, (r, g, b) => b > 150 && r < 80);
+  let goal = '', a = -1, below = 330; // the game's own goal sits in a black box under the tomes
+  for (let y = Math.round(190 * s); y < 470 * s && !goal; y++) {
+    const i = 3 * (y * side.w + Math.round(27 * s)), dark = Math.max(side.d[i], side.d[i + 1], side.d[i + 2]) < 8; if (dark && a < 0) a = y;
+    if (!dark && a >= 0) { if (y - a > 38 * s) goal = text(side, 66, a / s + 4, 356, y / s - 4, 17, null, 'pixter') || '?'; if (goal) below = y / s + 12; a = -1; }
+  }
+  return { time, left, gold: whole(text(top, 415, 45, 545, 82, 17, '0123456789,')), price: whole(text(top, 1640, 42, 1722, 82, 17, '0123456789,')), level: readLevel(top), hp, shield, goal, below };
 }
 const CARDY = { level: [367, 544, 721], shop: [392, 569, 746] };
+/** Middle of every card in layout units. Three cards have fixed places; fewer cards, or an item offer's text line, move them. */
+function cardRows(im, screen) {
+  const s = im.s, x = Math.round(1315 * s), out = [], usual = CARDY[screen]; let top = -1, panel = 0;
+  for (let y = Math.round(245 * s); y < 850 * s; y++) {
+    const i = 3 * (y * im.w + x), hi = Math.max(im.d[i], im.d[i + 1], im.d[i + 2]), lo = Math.min(im.d[i], im.d[i + 1], im.d[i + 2]);
+    if (hi - lo < 5 && lo > 16 && hi < 34) { if (++panel > 8 * s && top >= 0) { if ((y - panel - top) > 120 * s) out.push(top / s + 89); top = -1; } } else { if (top < 0 && panel > 8 * s) top = y; panel = 0; }
+  }
+  return usual && out.every(c => usual.some(u => Math.abs(u - c) < 7)) ? usual : out;
+}
 /** Which offer screen is open: {type, hd} or null. Cheap; safe to call several times a second. */
 function detect(im) {
   const hd = headerAt(im, 1300, 60, 420); if (!hd) return null;
@@ -282,8 +346,8 @@ function panelRight(im, hd) {
 function read(im, trace) {
   const d = detect(im); if (!d) return null;
   const out = { screen: d.type, title: d.title };
-  if (d.type === 'shrine') out.offers = readShrine(im, d.hd); else out.offers = CARDY[d.type].map(y => { const c = readCard(im, y, d.type === 'shop'); if (c) c.y = y * im.s; return c; });
-  out.stats = readStats(im); out.inv = readInventory(im, trace); out.gold = readGold(im); if (d.type === 'level') out.refresh = readRefresh(im);
+  if (d.type === 'shrine') out.offers = readShrine(im, d.hd); else if (d.type === 'microwave') Object.assign(out, readMicrowave(im)); else { const ys = cardRows(im, d.type); out.ys = ys.map(y => y * im.s); out.offers = ys.map(y => { const c = readCard(im, y, d.type); if (c) c.y = y * im.s; return c; }); }
+  out.stats = readStats(im); out.inv = readInventory(im, trace); out.gold = readGold(im); out.level = readLevel(im); if (d.type === 'level' || d.type === 'item') out.buttons = readButtons(im);
   out.right = d.type === 'shrine' ? panelRight(im, d.hd) : Math.max(1386 * im.s, panelRight(im, d.hd)); return out;
 }
-module.exports = { image, detect, read, readStats, readInventory, readGold, matchIcon, region, rows, readLine, closest, ICONS, norm };
+module.exports = { image, detect, read, readHud, readStats, readInventory, readGold, matchIcon, region, rows, readLine, closest, ICONS, norm };

@@ -193,7 +193,9 @@ function economy(S) {
 }
 const MODES = { hurt: [.75, 1.9, .8], fine: [1, 1, 1], slow: [1.35, .55, .8] };
 
-function addStat(g, k, v) { g[k] = r3(k === 'pickup' ? g[k] + 8 * v : g[k] + v); }
+function addStat(g, k, v) {
+  if (k === 'eva') { const x = g.eva / (1 - Math.min(.95, g.eva)) + v; g.eva = r3(Math.max(0, x / (1 + x))); return; } // every bit of evasion adds less than the last: 3 rings show 38%, 4 show 43%
+  g[k] = r3(k === 'pickup' ? g[k] + 8 * v : g[k] + v); }
 
 // Offers: {k:'w',n,r,st:{stat:amount}} | {k:'t',n,r,amt?} | {k:'i',n,price?} | {k:'s',n:statKey,amt}
 const owned = (S, o) => o.k === 'w' ? S.weapons.find(w => w.n === o.n) : o.k === 't' ? S.tomes.find(t => t.n === o.n) : null;
@@ -265,4 +267,4 @@ function averageRoll(S) {
 function wishlist(S) {
   return pool(S).map(o => ({ o, e: evaluate(S, o) })).sort((a, b) => b.e.score - a.e.score);
 }
-if (typeof module !== 'undefined') module.exports = { RAR, WS, GS, WEAPONS, TOMES, ITEMS, CHARS, newRun, evaluate, applyOffer, averageRoll, wishlist, pool, totalDamage };
+if (typeof module !== 'undefined') module.exports = { addStat, RAR, WS, GS, WEAPONS, TOMES, ITEMS, CHARS, newRun, evaluate, applyOffer, averageRoll, wishlist, pool, totalDamage };

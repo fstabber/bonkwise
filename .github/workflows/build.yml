@@ -35,7 +35,7 @@ jobs:
           foreach ($i in 1..60) { if (@(Get-Process -Name 'Megabonk*' -ErrorAction SilentlyContinue).Count -ge 4) { break }; Start-Sleep 1 } # it unpacks itself first
           Start-Sleep 3
           Get-Process -Name 'Megabonk*' | Format-Table Name, Path | Out-Host
-          npx electron test/live/game.js live-out 5 level-late nothing shop | Out-Host
+          npx electron test/live/game.js live-out 5 level-late nothing shop item-two microwave | Out-Host
           $code = $LASTEXITCODE; Stop-Process -Name 'Megabonk*' -Force -ErrorAction SilentlyContinue; exit $code
       - name: Live test (Linux)
         if: runner.os == 'Linux'
@@ -44,7 +44,7 @@ jobs:
         run: |
           sudo apt-get install -qq -y xvfb openbox libfuse2t64 > /dev/null
           chmod +x dist/*.AppImage
-          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; dist/*.AppImage & sleep 8; pgrep -af "[m]egabonk-overlay" | cut -c1-150; npx electron --no-sandbox test/live/game.js live-out 5 level-late nothing shop'
+          xvfb-run -s '-screen 0 1920x1080x24' bash -c 'openbox & sleep 1; dist/*.AppImage & sleep 8; pgrep -af "[m]egabonk-overlay" | cut -c1-150; npx electron --no-sandbox test/live/game.js live-out 5 level-late nothing shop item-two microwave'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

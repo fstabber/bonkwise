@@ -11,32 +11,39 @@ app.disableHardwareAcceleration(); // a few small badges don't need the graphics
 
 const MODES = { fine: 'Doing fine', hurt: 'I keep dying', slow: "Enemies won't die" };
 const file = name => path.join(app.getPath('userData'), name);
-let settings = { mode: 'fine' }, win, tray, watcher, quitting = false;
+let settings = { mode: 'fine', focus: 'on' }, win, tray, watcher, quitting = false;
 
 function setMode(mode) {
   if (!MODES[mode]) return;
   settings.mode = mode; fs.writeFileSync(file('settings.json'), JSON.stringify(settings)); if (watcher) watcher.postMessage({ mode }); menu();
 }
+function setFocus(focus) {
+  if (focus !== 'on' && focus !== 'off') return;
+  settings.focus = focus; fs.writeFileSync(file('settings.json'), JSON.stringify(settings)); if (watcher) watcher.postMessage({ focus }); menu();
+}
 function menu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     ...Object.entries(MODES).map(([m, label]) => ({ label, type: 'radio', checked: settings.mode === m, click: () => setMode(m) })),
+    { type: 'separator' }, { label: 'Show what to focus on', type: 'checkbox', checked: settings.focus === 'on', click: () => setFocus(settings.focus === 'on' ? 'off' : 'on') },
     { type: 'separator' }, { label: 'Quit', click: () => app.quit() },
   ]));
 }
-/** Commands for a copy that is already running: --quit, --mode=hurt */
-function command(argv) { if (argv.includes('--quit')) app.quit(); const m = argv.find(a => a.startsWith('--mode=')); if (m) setMode(m.slice(7)); }
+/** Commands for a copy that is already running: --quit, --mode=hurt, --focus=off */
+function command(argv) { if (argv.includes('--quit')) app.quit(); const m = argv.find(a => a.startsWith('--mode=')); if (m) setMode(m.slice(7)); const f = argv.find(a => a.startsWith('--focus=')); if (f) setFocus(f.slice(8)); }
 
 function show(o) {
   if (!win || win.isDestroyed()) return;
   if (!o) { win.hide(); win.webContents.send('advice', null); return; }
-  const u = o.w / 2560, ys = o.cards.map(c => c.y), top = Math.round(Math.min(o.head ? o.headY - 40 * u : Infinity, ys[0] - 110 * u)), bottom = Math.round(ys[ys.length - 1] + 110 * u);
+  const front = () => { win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); win.moveTop(); };
+  if (o.focus) { const u = o.w / 2560; win.setBounds({ x: o.game.x + o.x, y: o.game.y + o.y, width: Math.round(430 * u), height: Math.round((o.focus.n ? 107 : 84) * u) }); win.webContents.send('advice', { ...o, u }); front(); return; }
+  const u = o.w / 2560, pad = (o.pad || 110) * u, ys = o.cards.map(c => c.y), top = Math.round(Math.min(o.head ? o.headY - 40 * u : Infinity, ys[0] - pad)), bottom = Math.round(ys[ys.length - 1] + pad);
   win.setBounds({ x: o.game.x + o.x, y: o.game.y + top, width: o.x2 - o.x, height: bottom - top });
-  win.webContents.send('advice', { ...o, u, top }); win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); win.moveTop();
+  win.webContents.send('advice', { ...o, u, top }); front();
 }
 function watch() {
   const id = process.platform === 'linux' ? win.getNativeWindowHandle().readUInt32LE(0) : 0;
-  watcher = utilityProcess.fork(path.join(__dirname, 'watcher.js'), [file('run.json'), settings.mode, String(id)], { serviceName: 'Megabonk watcher' });
+  watcher = utilityProcess.fork(path.join(__dirname, 'watcher.js'), [file('run.json'), settings.mode, String(id), settings.focus], { serviceName: 'Megabonk watcher' });
   watcher.on('message', show);
   watcher.on('exit', () => { watcher = null; show(null); if (!quitting) setTimeout(watch, 3000); });
 }

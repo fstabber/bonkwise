@@ -1,0 +1,24 @@
+'use strict';
+const test = require('node:test'), assert = require('node:assert');
+const { load, resize } = require('./picture.js'), { readHud } = require('../src/core/reader.js'), { focus } = require('../src/core/focus.js'), E = require('../src/core/engine.js');
+
+for (const width of [1920, 2560, 3840]) test(`the screen while playing at ${width} pixels wide`, () => {
+  const im = resize(load('playing'), width), { below, ...hud } = readHud(im, im);
+  assert.deepStrictEqual(hud, { time: 605, left: 434, gold: 724, price: 569, level: 29, hp: 1, shield: 1, goal: 'Find the Boss Portal' });
+  assert.ok(Math.abs(below - 380) < 4, 'the panel goes under the goal, not at ' + below);
+});
+test('no focus panel outside a run', () => { const im = load('level-start'); im.d.fill(200); assert.strictEqual(readHud(im, im), null); });
+test('what to do first', () => {
+  const S = E.newRun('CL4NK'), usual = { time: 300, left: 420, gold: 100, price: 300, level: 10, hp: .9, shield: 1, goal: 'Find the Boss Portal' }, say = (change, was) => focus({ ...usual, ...change }, S, was).t;
+  assert.strictEqual(say({}), 'Charge shrines');
+  assert.strictEqual(say({ gold: 260 }), 'Break pots');
+  assert.strictEqual(say({ gold: 300 }), 'Open a chest');
+  assert.strictEqual(say({ left: 130 }), 'Go to the boss portal');
+  assert.strictEqual(say({ left: 50, gold: 900 }), 'Find the portal now', 'time beats gold');
+  assert.strictEqual(say({ left: 50, hp: .2 }), 'Get safe', 'staying alive beats everything');
+  assert.deepStrictEqual([say({ hp: .4 }, 'Get safe'), say({ hp: .4 })], ['Get safe', 'Charge shrines'], 'no jumping back and forth');
+  assert.strictEqual(say({ goal: 'Defeat the Boss' }), 'Fight the boss');
+  assert.strictEqual(say({ goal: 'Enter the Portal', left: 40 }), 'Enter the portal');
+  assert.match(focus(usual, S).n, /^Open weapon slot: /); assert.strictEqual(focus(usual, null).n, '');
+});
+test('the open map hides the goal, and with it the focus panel', () => { const im = resize(load('playing-map'), 2560), hud = readHud(im, im); assert.deepStrictEqual([hud.time, hud.goal], [757, '']); });
