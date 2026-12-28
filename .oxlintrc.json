@@ -1,0 +1,66 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // typeCheck also reports what the TypeScript compiler finds
+  "options": { "typeAware": true, "typeCheck": true, "reportUnusedDisableDirectives": "error" },
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "promise"],
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
+  "rules": {
+    // No way around the types
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/ban-ts-comment": "error",
+    // Every case is handled, and no check is pointless
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      { "considerDefaultExhaustiveForUnions": true }
+    ],
+    // the compiler checks this one already (noImplicitReturns)
+    "typescript/consistent-return": "off",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/no-unnecessary-type-conversion": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/require-await": "error",
+    "typescript/restrict-plus-operands": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-confusing-void-expression": ["error", { "ignoreArrowShorthand": true }],
+    "typescript/restrict-template-expressions": ["error", { "allowNumber": true }],
+    "eslint/eqeqeq": ["error", "always", { "null": "ignore" }],
+    // Too small to matter here, and copies are safer than changing things in place
+    "oxc/no-map-spread": "off",
+    // One way to write things
+    "typescript/consistent-type-definitions": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/array-type": "error",
+    "typescript/dot-notation": "error",
+    "typescript/prefer-find": "error",
+    "typescript/prefer-for-of": "error",
+    "typescript/prefer-includes": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/prefer-optional-chain": "error",
+    "typescript/prefer-readonly": "error",
+    "typescript/prefer-regexp-exec": "error",
+    "typescript/prefer-string-starts-ends-with": "error",
+    "eslint/no-var": "error",
+    "eslint/prefer-const": "error",
+    "eslint/object-shorthand": "error",
+    "unicorn/prefer-node-protocol": "error"
+  },
+  "overrides": [
+    {
+      // node:test keeps track of its own promises
+      "files": ["test/*.ts"],
+      "rules": { "typescript/no-floating-promises": "off" }
+    }
+  ],
+  "ignorePatterns": ["out", "dist"]
+}

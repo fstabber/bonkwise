@@ -1,31 +1,40 @@
 {
   "name": "bonkwise",
-  "productName": "Bonkwise",
   "version": "1.0.0",
+  "private": true,
   "description": "Shows which Megabonk upgrade to take, right beside the offers",
   "license": "GPL-3.0-only",
-  "private": true,
-  "main": "src/main.js",
+  "type": "module",
+  "main": "out/main.js",
   "scripts": {
-    "start": "electron .",
-    "test": "node --test \"test/*.test.js\"",
-    "build": "electron-builder",
-    "test:live": "electron test/live/game.js"
+    "start": "npm run compile && electron .",
+    "compile": "tsc -p tsconfig.build.json && tsc -p src/ui",
+    "lint": "oxfmt --check && oxlint",
+    "format": "oxfmt",
+    "test": "node --test \"test/*.test.ts\"",
+    "build": "npm run compile && electron-builder",
+    "test:live": "electron test/live/game.ts"
   },
   "dependencies": {
     "koffi": "^3.5.1"
   },
   "devDependencies": {
     "@expo-google-fonts/pixelify-sans": "^0.4.2",
+    "@types/node": "^24.19.5",
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "typescript": "^7.1.2"
   },
   "build": {
     "appId": "io.github.fstabber.bonkwise",
     "artifactName": "Bonkwise-${version}-${os}.${ext}",
-    "icon": "src/ui/icon.png",
+    "icon": "static/icon.png",
     "files": [
-      "src/**/*",
+      "out/**/*",
+      "static/**/*",
       "package.json",
       "LICENSE"
     ],
@@ -39,5 +48,6 @@
       "target": "AppImage",
       "category": "Game"
     }
-  }
+  },
+  "productName": "Bonkwise"
 }

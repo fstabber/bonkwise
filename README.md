@@ -1,18 +1,18 @@
-# <img src="src/ui/icon.png" width="40" alt=""> Bonkwise
+# <img src="static/icon.png" width="40" alt=""> Bonkwise
 
 An overlay for Megabonk. It shows Take, Okay or Weak beside each level-up, shrine reward, item offer and shop item, and tells you when Refresh, Banish or Skip is the better move. At a microwave it picks the item worth cloning. While you play, a small panel under the game's goal says what to focus on: a chest you can afford, the boss portal when time runs short, or what your build needs. It looks at the game's window, reads the offers and your build, and works out what helps most. It isn't a mod and doesn't change the game.
 
 ![Badges beside three upgrades](example.png)
 
-*A mock-up with made-up icons, to show where the badges go.*
+_A mock-up with made-up icons, to show where the badges go._
 
 ## Install
 
-| System | How |
-| --- | --- |
-| Windows 10/11 | Download the `.exe` from [Releases](../../releases) and run it. It isn't signed, so Windows will warn you the first time. |
+| System                | How                                                                                                                                                                                            |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows 10/11         | Download the `.exe` from [Releases](../../releases) and run it. It isn't signed, so Windows will warn you the first time.                                                                      |
 | Linux, X11 or Wayland | Download the `.AppImage` from [Releases](../../releases), make it executable and run it. It needs FUSE 2 (`libfuse2` on Ubuntu and Debian). On Wayland, XWayland has to be on (it usually is). |
-| NixOS | `nix run github:fstabber/bonkwise` |
+| NixOS                 | `nix run github:fstabber/bonkwise`                                                                                                                                                             |
 
 Then play. The badges appear when an offer screen opens and go away with it.
 
@@ -25,26 +25,28 @@ The advice is a good guess, not a guarantee. It compares what each offer adds to
 
 ## Work on it
 
-Needs Node.js 24.
+Needs Node.js 24. Written in TypeScript, checked by Oxlint and formatted by Oxfmt.
 
 ```
 npm install
 npm start            # run it
 npm test             # advice, and reading a stand-in for the game
+npm run lint         # check the types, the rules and the format
+npm run format       # fix the format
 npm run build        # make the .exe or .AppImage in dist/
 ```
 
-Every push to `main` and every pull request is tested and built on Windows and Linux. Pushing a tag like `v1.0.0` puts the finished downloads on the Releases page, so built files never go in the repository.
+Every push to `main` and every pull request is checked, tested and built on Windows and Linux. Pushing a tag like `v1.0.0` puts the finished downloads on the Releases page, so built files never go in the repository.
 
-| Path | What it does |
-| --- | --- |
-| `src/core` | Gets the icons and letters from the game's files, reads a picture of the game and rates the offers. Plain JavaScript, the same everywhere |
-| `src/platform` | Finds the game's window and copies its pixels: one file for Windows, one for Linux |
-| `src/watcher.js` | Checks for an offer screen and asks `core` about it |
-| `src/main.js`, `src/ui` | The badge window and the tray icon |
-| `tools/icon.js` | Draws the app's icon |
-| `tools/simulate.js` | Plays random runs with different rules and compares them; use it before changing how offers are rated |
-| `test/fake.js` | Makes the stand-in: the same kind of files and screens, with made-up icons and a free font |
+| Path                              | What it does                                                                                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `src/core`                        | Gets the icons and letters from the game's files, reads a picture of the game and rates the offers. The same on every system |
+| `src/platform`                    | Finds the game's window and copies its pixels: one file for Windows, one for Linux                                           |
+| `src/watcher.ts`                  | Checks for an offer screen and asks `core` about it                                                                          |
+| `src/main.ts`, `src/ui`, `static` | The badge window and the tray icon                                                                                           |
+| `tools/icon.ts`                   | Draws the app's icon                                                                                                         |
+| `tools/simulate.ts`               | Plays random runs with different rules and compares them; use it before changing how offers are rated                        |
+| `test/fake.ts`                    | Makes the stand-in: the same kind of files and screens, with made-up icons and a free font                                   |
 
 None of Megabonk's art is in this repository or in the downloads. Tests on real pictures of the game run only if you have the game and put your own pictures in `test/fixtures`; Git ignores that folder.
 

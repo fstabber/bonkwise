@@ -1,0 +1,231 @@
+// Runs in its own process. Watches the game's window and tells main.ts what to show.
+// Pictures of the game stay in memory. Only the current run is saved, as text.
+import fs from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+import type { FocusPanel } from './core/advice.ts';
+import { create } from './core/advisor.ts';
+import type { Run } from './core/advisor.ts';
+import { findGame, loadGame } from './core/assets.ts';
+import type { Game } from './core/assets.ts';
+import { isMode } from './core/engine.ts';
+import type { Mode } from './core/engine.ts';
+import { focus } from './core/focus.ts';
+import { readHud } from './core/hud.ts';
+import { fingerprint, headerTop, look } from './core/look.ts';
+import { image } from './core/picture.ts';
+import type { Picture } from './core/picture.ts';
+import { learn } from './core/reader.ts';
+import { parseRun } from './core/saved.ts';
+import { must } from './core/util.ts';
+import type { FromWatcher, PlacedAdvice, ToWatcher } from './messages.ts';
+import { loadPlatform } from './platform/platform.ts';
+import type { GameWindow, Platform } from './platform/platform.ts';
+
+const port = process.parentPort;
+const tell = (message: FromWatcher) => port.postMessage(message);
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+// Linux: window class (Proton uses the Steam app number). Windows: program name.
+const { BONKWISE_GAME } = process.env;
+const GAME = BONKWISE_GAME ? new RegExp(BONKWISE_GAME, 'i') : /^(?:megabonk|steam_app_3405340)/i;
+
+interface Options {
+  saveFile: string;
+  /** Our own window. */
+  overlay: number;
+  mode: Mode;
+  focus: boolean;
+}
+
+class Watcher {
+  private readonly platform: Platform;
+  private readonly saveFile: string;
+  private readonly run: Run;
+  private mode: Mode;
+  private focusOn: boolean;
+  /** Rate the same offers again: the mode has changed. */
+  private again = false;
+  /** What is on the screen now, as text. */
+  private shown = 'null';
+  /** The last headline of the focus panel. */
+  private headline = '';
+  /** Where the offer panel was a moment ago, or -1. */
+  private top = -1;
+  /** The offers that have been rated already. */
+  private print = '';
+  private tries = 0;
+  /** When the screen was last read while playing, and how often in a row that failed. */
+  private lookedAt = 0;
+  private missed = 0;
+
+  constructor(platform: Platform, { saveFile, overlay, mode, focus: focusOn }: Options) {
+    this.platform = platform;
+    this.saveFile = saveFile;
+    this.mode = mode;
+    this.focusOn = focusOn;
+    this.run = this.load();
+    platform.prepareOverlay(overlay);
+  }
+
+  private load(): Run {
+    try {
+      return parseRun(fs.readFileSync(this.saveFile, 'utf8'));
+    } catch {
+      return create(); // the first start
+    }
+  }
+  private save() {
+    try {
+      fs.writeFileSync(this.saveFile, JSON.stringify(this.run));
+    } catch {
+      // the advice still works without it
+    }
+  }
+  private show(advice: PlacedAdvice | null) {
+    const text = JSON.stringify(advice);
+    if (text === this.shown) return;
+    this.shown = text;
+    tell({ type: 'show', advice });
+  }
+
+  receive(message: ToWatcher) {
+    switch (message.type) {
+      case 'mode':
+        this.mode = message.mode;
+        this.again = true;
+        break;
+      case 'focus':
+        this.focusOn = message.focus === 'on';
+        break;
+    }
+  }
+
+  private grab(g: GameWindow, x: number, y: number, w: number, h: number): Picture | null {
+    const p = this.platform.grab(g, x, y, w, h);
+    return p && image(p.w, p.h, p.d);
+  }
+
+  /** The focus panel while you play, or null. */
+  private playing(g: GameWindow): FocusPanel | null {
+    const s = g.w / 2000;
+    const top = this.platform.grab(g, 0, 0, g.w, Math.round(95 * s));
+    const height = Math.min(g.h, Math.round(470 * s));
+    const side = this.platform.grab(g, 0, 0, Math.round(360 * s), height);
+    if (!top || !side) return null;
+    const hud = readHud({ ...top, s }, { ...side, s });
+    if (!hud?.goal) return null; // no goal in sight: the map or a menu covers it
+    const { S } = this.run;
+    // otherwise the build is from an earlier run
+    const same = S && hud.time > 20 && hud.level !== null && hud.level + 1 >= S.lvl;
+    const advice = focus(hud, same ? S : null, this.headline);
+    this.headline = advice.t;
+    const [x, y] = [Math.round(21 * s), Math.round(hud.below * s)];
+    return { kind: 'focus', focus: advice, w: g.w, x, y };
+  }
+  private updateFocus(g: GameWindow, justClosed: boolean) {
+    if (!justClosed && Date.now() - this.lookedAt <= 900) return;
+    this.lookedAt = Date.now();
+    const panel = this.playing(g);
+    if (panel) {
+      this.missed = 0;
+      this.show({ ...panel, game: { x: g.x, y: g.y } });
+    } else {
+      this.missed++;
+      if (this.missed > 1 || justClosed) this.show(null); // one unreadable moment is no reason to blink
+    }
+  }
+
+  /** Reads the offers and shows the badges. Returns how long to wait, in milliseconds. */
+  private rate(g: GameWindow): number {
+    const im = this.grab(g, 0, 0, g.w, g.h);
+    if (!im) return 300;
+    const print = fingerprint(im);
+    if (print === this.print && !this.again) return 300;
+    this.again = false;
+    const seen = look(im, this.run, this.mode);
+    if (seen && !seen.all && ++this.tries <= 3) return 120; // still changing, look again
+    this.print = print;
+    if (seen) this.tries = 0;
+    if (seen?.badges) {
+      this.show({ ...seen.badges, game: { x: g.x, y: g.y } });
+      this.save();
+    } else this.show(null);
+    return 300;
+  }
+
+  /** One look at the game. Returns how long to wait, in milliseconds. */
+  step(): number {
+    const g = this.platform.findGame(GAME);
+    const before = this.top;
+    this.top = g ? this.findPanel(g) : -1;
+    if (this.top < 0 || !g) {
+      this.print = '';
+      this.tries = 0;
+      if (g && this.focusOn) this.updateFocus(g, before >= 0);
+      else this.show(null);
+      return g ? 250 : 700;
+    }
+    if (this.top !== before) {
+      this.show(null);
+      this.print = '';
+      return 80; // the panel zooms open: wait until it stands still
+    }
+    return this.rate(g);
+  }
+  /** Top of the offer panel, or -1. Cheap, so it can be done all the time. */
+  private findPanel(g: GameWindow): number {
+    const s = g.w / 2000;
+    const y = Math.round(60 * s);
+    const height = Math.min(Math.round(360 * s), g.h - y);
+    const strip = this.platform.grab(g, Math.round(1300 * s), y, 2, height);
+    return strip ? headerTop(strip, s) : -1;
+  }
+
+  async watch(): Promise<never> {
+    let warned = '';
+    for (;;) {
+      let wait = 2000;
+      try {
+        wait = this.step();
+        warned = '';
+      } catch (error) {
+        this.show(null);
+        this.top = -1;
+        const message = messageOf(error);
+        if (message !== warned) console.error('watcher:', message);
+        warned = message;
+      }
+      // oxlint-disable-next-line eslint/no-await-in-loop -- waiting is the point
+      await sleep(wait);
+    }
+  }
+}
+
+/** The icons and letters from the player's own copy; null when they can't be used. main.ts then asks for the folder and starts this again. */
+function openGame(folder: string | undefined): Game | null {
+  let problem: string | null = null;
+  try {
+    const data = findGame(folder);
+    if (data) return loadGame(data);
+  } catch (error) {
+    problem = messageOf(error);
+  }
+  tell({ type: 'missing', problem });
+  return null;
+}
+
+const [saveFile, mode, overlay, focusSwitch, gameFolder] = process.argv.slice(2);
+const watcher = new Watcher(await loadPlatform(), {
+  saveFile: must(saveFile, 'the file for the run'),
+  overlay: Number(overlay),
+  mode: isMode(mode) ? mode : 'fine',
+  focus: focusSwitch !== 'off',
+});
+port.on('message', ({ data }: { data: ToWatcher }) => watcher.receive(data));
+const game = openGame(gameFolder);
+if (game) {
+  learn(game);
+  tell({ type: 'font', font: game.ttf.toString('base64') });
+  await watcher.watch();
+}

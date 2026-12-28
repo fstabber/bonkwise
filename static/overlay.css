@@ -1,0 +1,109 @@
+/* --u: game width / 2560, so badges keep their size relative to the game */
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+}
+.badge,
+.head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+}
+.badge {
+  --tint: #a9b3ae;
+  margin-left: calc(11px * var(--u));
+  padding: calc(10px * var(--u)) calc(13px * var(--u));
+  background: #141b19;
+  border: calc(3px * var(--u)) solid var(--tint);
+}
+.badge::before {
+  content: '';
+  position: absolute;
+  left: calc(-12px * var(--u));
+  top: 50%;
+  width: calc(16px * var(--u));
+  height: calc(16px * var(--u));
+  background: var(--tint);
+  transform: translateY(-50%) rotate(45deg);
+  z-index: -1;
+}
+.good {
+  --tint: #5ce685;
+}
+.mid {
+  --tint: #ffb84d;
+}
+.bad {
+  --tint: #ff8175;
+}
+.best {
+  background: #1d5a38;
+  border-width: calc(5px * var(--u));
+}
+b {
+  display: block;
+  color: var(--tint);
+  font:
+    calc(34px * var(--u)) / 1.05 Alagard,
+    serif;
+  white-space: nowrap;
+}
+.best b {
+  font-size: calc(48px * var(--u));
+}
+p {
+  margin: calc(3px * var(--u)) 0 0;
+  color: #fff;
+  font:
+    600 calc(19px * var(--u)) / 1.25 Inter,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+}
+p + p {
+  color: #c9d3ce;
+  font-weight: 400;
+  font-size: calc(16px * var(--u));
+}
+.head {
+  padding: calc(12px * var(--u)) 0;
+  background: #141b19;
+  border: calc(3px * var(--u)) solid #ffd447;
+  color: #ffd447;
+  font:
+    calc(30px * var(--u)) / 1.05 Alagard,
+    serif;
+  text-align: center;
+  white-space: nowrap;
+}
+.focus {
+  --tint: #a9b3ae;
+  box-sizing: border-box;
+  width: 100%;
+  padding: calc(10px * var(--u)) calc(14px * var(--u));
+  background: #141b19e6;
+  border-left: calc(6px * var(--u)) solid var(--tint);
+}
+.focus.good {
+  --tint: #5ce685;
+}
+.focus.mid {
+  --tint: #ffd447;
+}
+.focus.bad {
+  --tint: #ff8175;
+}
+.focus p {
+  white-space: nowrap;
+}
+canvas {
+  display: block;
+  width: calc(80px * var(--u));
+  height: calc(80px * var(--u));
+  margin-bottom: calc(4px * var(--u));
+  image-rendering: pixelated;
+}

@@ -1,0 +1,15 @@
+{
+  // The page of the overlay and the script that connects it to the app
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["electron"],
+    "noEmit": false,
+    "rootDir": "..",
+    "outDir": "../../out",
+    // preload.cts has to be CommonJS, and "import x = require()" is how that is typed
+    "erasableSyntaxOnly": false
+  },
+  "include": ["."],
+  "exclude": []
+}

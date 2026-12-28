@@ -1,0 +1,30 @@
+{
+  // Everything that runs in Node or in Electron's main process. The page of the overlay has its own: src/ui/tsconfig.json
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024", "ESNext.Array"],
+    "module": "NodeNext",
+    "types": ["node", "electron"],
+    "noEmit": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "skipLibCheck": true,
+
+    // Node runs these files as they are, by leaving the types out
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src", "test", "tools"],
+  "exclude": ["src/ui"]
+}
