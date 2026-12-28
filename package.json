@@ -3,6 +3,7 @@
   "productName": "Bonkwise",
   "version": "1.0.0",
   "description": "Shows which Megabonk upgrade to take, right beside the offers",
+  "license": "GPL-3.0-only",
   "private": true,
   "main": "src/main.js",
   "scripts": {
@@ -25,7 +26,8 @@
     "icon": "src/ui/icon.png",
     "files": [
       "src/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "asarUnpack": [
       "**/*.node"

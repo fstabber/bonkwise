@@ -49,3 +49,7 @@ Every push to `main` and every pull request is tested and built on Windows and L
 None of Megabonk's art is in this repository or in the downloads. Tests on real pictures of the game run only if you have the game and put your own pictures in `test/fixtures`; Git ignores that folder.
 
 Bonkwise is a fan project. It isn't made or endorsed by the makers of Megabonk.
+
+## License
+
+Copyright (C) 2026 Szymon. Bonkwise is free software under the [GNU General Public License, version 3](LICENSE). You may use, change and share it. If you share it or something built from it, you have to share the source code under the same license.

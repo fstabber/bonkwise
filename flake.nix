@@ -20,14 +20,14 @@
           runHook preInstall
           npm prune --omit=dev --offline --no-audit
           mkdir -p $out/share/bonkwise
-          cp -r package.json src node_modules $out/share/bonkwise/
+          cp -r package.json LICENSE src node_modules $out/share/bonkwise/
           makeWrapper ${pkgs.electron}/bin/electron $out/bin/bonkwise \
             --add-flags "$out/share/bonkwise --ozone-platform=x11" \
             --prefix LD_LIBRARY_PATH : ${pkgs.lib.makeLibraryPath [ pkgs.stdenv.cc.cc.lib pkgs.libx11 ]}
           install -Dm644 src/ui/icon.png $out/share/icons/hicolor/512x512/apps/bonkwise.png
           runHook postInstall
         '';
-        meta.mainProgram = "bonkwise";
+        meta = { mainProgram = "bonkwise"; license = pkgs.lib.licenses.gpl3Only; };
       };
     };
 }
