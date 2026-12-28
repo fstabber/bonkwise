@@ -2,9 +2,7 @@
 
 An overlay for Megabonk. It shows Take, Okay or Weak beside each level-up, shrine reward, item offer and shop item, and tells you when Refresh, Banish or Skip is the better move. At a microwave it picks the item worth cloning. While you play, a small panel under the game's goal says what to focus on: a chest you can afford, the boss portal when time runs short, or what your build needs. It looks at the game's window, reads the offers and your build, and works out what helps most. It isn't a mod and doesn't change the game.
 
-![Badges beside three upgrades](example.png)
-
-_A mock-up with made-up icons, to show where the badges go._
+![Take, Okay and Weak badges beside three upgrades in Megabonk](screenshot.jpg)
 
 ## Install
 
@@ -48,9 +46,9 @@ Every push to `main` and every pull request is checked, tested and built on Wind
 | `tools/simulate.ts`               | Plays random runs with different rules and compares them; use it before changing how offers are rated                        |
 | `test/fake.ts`                    | Makes the stand-in: the same kind of files and screens, with made-up icons and a free font                                   |
 
-None of Megabonk's art is in this repository or in the downloads. Tests on real pictures of the game run only if you have the game and put your own pictures in `test/fixtures`; Git ignores that folder.
+Apart from the screenshot above, none of Megabonk's art is in this repository or in the downloads. Tests on real pictures of the game run only if you have the game and put your own pictures in `test/fixtures`; Git ignores that folder.
 
-Bonkwise is a fan project. It isn't made or endorsed by the makers of Megabonk.
+Bonkwise is a fan project. It isn't made or endorsed by the makers of Megabonk, and the game's art in the screenshot is theirs.
 
 ## License
 
