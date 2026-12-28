@@ -27,7 +27,7 @@ function wants(S) {
 function focus(hud, S, was) {
   const { left, gold, price, hp, goal } = hud, say = (t, s, c = 'mid') => ({ t, s, n: S ? wants(S) : '', c }), g = goal.toLowerCase();
   const boss = /defeat|final boss/.test(g), leave = /enter the portal|find the exit/.test(g), search = /find the boss/.test(g), time = left == null ? '' : `${mmss(near(left))} left`, rich = gold != null && price != null && gold >= price;
-  if (hp < (was === 'Get safe' ? .5 : .35)) return say('Get safe', `${Math.round(hp * 100)}% health. Keep moving, skip shrines`, 'bad');
+  if (hp != null && hp < (was === 'Get safe' ? .5 : .35)) return say('Get safe', `${Math.round(hp * 100)}% health. Keep moving, skip shrines`, 'bad');
   if (/find the exit/.test(g)) return say('Find the exit', 'Nothing else matters in the crypt', 'bad');
   if (boss) return say('Fight the boss', left != null && left < HURRY ? `${time} before the swarm` : 'Keep your distance and keep moving', 'bad');
   if (leave) return left != null && left > PORTAL && (rich || hp > .6) ? say(rich ? 'Open a chest' : 'Gather, then leave', rich ? `${gold} gold, costs ${price}. Then the portal` : `${time}. The boss is done`) : say('Enter the portal', left ? `${time} before the swarm` : 'The swarm only gets worse', 'bad');

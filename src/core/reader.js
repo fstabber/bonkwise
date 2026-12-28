@@ -44,6 +44,11 @@ function tidy(R, minH) {
   }
   return R;
 }
+/** Wipes white-only rows down to the last stripe wider than any letter: a white part of the icon right above the text. */
+function unstripe(R, wide) {
+  for (let y = R.h - 1; y >= 0; y--) for (let x = 0, n = 0; x < R.w; x++) { n = R.v[y * R.w + x] > R.bg ? n + 1 : 0; if (n > wide) { R.v.fill(0, 0, (y + 1) * R.w); return R; } }
+  return R;
+}
 /** Rows of text inside a region, as [y0, y1) pairs. */
 function rows(R, minH) {
   const thr = R.bg + (R.hi - R.bg) * .5, out = []; let s = -1;
@@ -249,7 +254,7 @@ function readStats(im) {
 function readInventory(im, trace) {
   const s = im.s, hd = headerAt(im, 500, 90, 520); if (!hd) return null; // the panel starts higher with every extra row of items
   const y0 = hd.mid / s, out = { weapons: [], tomes: [], items: [], slotsW: 0, slotsT: 0, raw: [] };
-  const count = (cx, cy) => { const R = tidy(region(im, (cx - 31) * s, (cy + 15) * s, (cx + 33) * s, (cy + 37) * s, true), 6.5 * s), rs = rows(R, 7 * s); if (!rs.length) return null; const r = rs.sort((a, b) => b[1] - b[0] - a[1] + a[0])[0]; const L = readLine(R, r[0], r[1], 'alagard', 14.5 * s, new Set('LVx0123456789')); out.raw.push(L.text); return L.text; };
+  const count = (cx, cy, item) => { const G = region(im, (cx - 31) * s, (cy + 15) * s, (cx + 33) * s, (cy + 37) * s, true), R = tidy(item ? unstripe(G, 17 * s) : G, 6.5 * s), rs = rows(R, 7 * s); if (!rs.length) return null; const r = rs.sort((a, b) => b[1] - b[0] - a[1] + a[0])[0]; const L = readLine(R, r[0], r[1], 'alagard', 14.5 * s, new Set('LVx0123456789')); out.raw.push(L.text); return L.text; };
   const digits = (t, mark) => { const m = t && t.match(mark ? /x(\d+)$/ : /(\d+)$/); return m ? +m[1] : null; };
   const filled = (cx, cy) => { let lo = 255, hi = 0; for (let y = cy - 22; y < cy + 10; y += 2) for (let x = cx - 22; x < cx + 22; x += 2) { const i = 3 * (Math.round(y * s) * im.w + Math.round(x * s)), m = Math.max(im.d[i], im.d[i + 1], im.d[i + 2]); if (m > hi) hi = m; if (m < lo) lo = m; } return hi > 85 ? 'icon' : lo < 16 && hi - lo > 12 ? 'lock' : 'empty'; };
   for (const [key, kind, dy] of [['weapons', 'w', 142], ['tomes', 't', 288.5]]) for (let i = 0; i < 4; i++) {
@@ -263,22 +268,25 @@ function readInventory(im, trace) {
   let miss = 0;
   for (let r = 0; r < 5 && !miss; r++) for (let i = 0; i < 7; i++) {
     const cx = 81 + 67.5 * i, cy = y0 + 434.5 + 67.5 * r; if (cy * s > im.h - 40 * s || filled(cx, cy) !== 'icon') { miss = 1; break; }
-    const m = matchIcon(im, cx * s, (cy - 1) * s, 54 * s, ['i'], trace), c = digits(count(cx, cy), true); if (trace) out.raw.push(m);
+    const m = matchIcon(im, cx * s, (cy - 1) * s, 54 * s, ['i'], trace), c = digits(count(cx, cy, true), true); if (trace) out.raw.push(m);
     if (m.sure) out.items.push({ n: m.n, c: c || 1 }); else { miss = 1; break; }
   }
   return out;
 }
 function readGold(im) { const s = im.s, R = region(im, 415 * s, 45 * s, 540 * s, 82 * s, true), rs = rows(R, 8 * s); if (!rs.length) return null; const L = readLine(R, rs[0][0], rs[0][1], 'alagard', 17 * s, new Set('0123456789')); return L.text && L.cost < .55 ? +L.text.replace(/\D/g, '') : null; }
 
-/** The microwave's items: the dark box in the middle of the panel, up to seven in a row. Its height depends on the number of rows. */
+/** The microwave's items: the dark box in the middle of the panel, up to seven in a row and centred when there are fewer. Its height depends on the number of rows. */
 function readMicrowave(im) {
   const s = im.s, box = (x, y) => near(im, x, y, 13, 13, 13, 3), out = { offers: [], price: null }, mid = 1000 * s; let top = Math.round(280 * s), left, right, bottom;
   const wide = y => { for (let x = mid - 40 * s; x < mid + 40 * s; x += 2) if (!box(x, y)) return false; return true; };
   while (top < 800 * s && !(wide(top) && wide(top + 6 * s))) top++; if (top >= 800 * s) return out;
   const y = top + 3 * s; /* above the marker around the chosen item */ for (left = mid; left > 620 * s && box(left - 1, y);) left--; for (right = mid; right < 1380 * s && box(right + 1, y);) right++;
   for (bottom = y; bottom < 850 * s && box(left + 4 * s, bottom + 1);) bottom++;
-  for (let r = 0; top + (60 + 88.5 * r + 38) * s < bottom; r++) for (let c = 0; left + (62 + 88.6 * c + 38) * s < right; c++) {
-    const m = matchIcon(im, left + (62 + 88.6 * c) * s, top + (60 + 88.5 * r) * s, 68 * s, ['i']); if (m.s < .3) continue; // nothing in this place
+  let a = left + 4 * s, b = right - 4 * s; const row0 = top + 60 * s; // a short row stands in the middle, so see where its frames begin and end
+  while (a < b && box(a, row0)) a++; while (b > a && box(b, row0)) b--; if (b - a < 60 * s) return out;
+  const cols = Math.min(7, Math.round((b - a - 76 * s) / (88.6 * s)) + 1), first = (a + b) / 2 - 88.6 * s * (cols - 1) / 2;
+  for (let r = 0; top + (60 + 88.5 * r + 38) * s < bottom; r++) for (let c = 0; c < cols; c++) {
+    const m = matchIcon(im, first + 88.6 * c * s, top + (60 + 88.5 * r) * s, 68 * s, ['i']); if (r && m.s < .3) continue; // the last row may be shorter
     out.offers.push(m.sure ? { k: 'i', n: m.n } : { n: null });
   }
   const R = region(im, 900 * s, bottom + 20 * s, 1100 * s, bottom + 58 * s), row = rows(R, 9 * s)[0], L = row && readLine(R, row[0], row[1], 'alagard', 17.5 * s, new Set('0123456789,'));
@@ -310,14 +318,19 @@ function readHud(top, side) {
   const clock = t => { const m = t.match(/^(\d{1,2}):(\d\d)(?:\D|$)/); return m ? 60 * m[1] + +m[2] : null; }, whole = t => { const m = t.match(/(\d{1,3}(?:[,.]\d{3})*|\d+)$/); return m ? +m[1].replace(/\D/g, '') : null; };
   const time = clock(text(top, 56, 42, 170, 82, 17.5, '0123456789:')), left = clock(text(top, 900, 40, 1100, 92, 24, '0123456789:'));
   if (time == null) return null;
-  const bar = (y, is) => { let end = 24; for (let x = 24; x <= 278; x++) { const i = 3 * (Math.round(y * s) * side.w + Math.round(x * s)); if (is(side.d[i], side.d[i + 1], side.d[i + 2])) end = x; } return Math.round((end - 24) / 254 * 100) / 100; }; // where the colour ends: the numbers cover part of it
-  const hp = bar(136, (r, g, b) => r > 150 && g < 60 && b < 60), shield = bar(105, (r, g, b) => b > 150 && r < 80);
+  const red = (x, y) => { const i = 3 * (Math.round(y * s) * side.w + Math.round(x * s)); return side.d[i] > 150 && side.d[i + 1] < 60 && side.d[i + 2] < 60; };
+  let hp = null; // null: no health bar in sight. It moves down when there is a shield bar above it, so look for it
+  for (let y = 98, n = 0; y < 200 && hp == null; y++) {
+    n = red(22, y) && red(24, y) ? n + 1 : 0; if (n < 20) continue; // the bar is about 30 high
+    let end = 19; for (let x = 19; x <= 278; x++) if (red(x, y - 13)) end = x; // near its top, above most of the numbers, which cover part of it
+    hp = Math.round((end - 18) / 260 * 100) / 100;
+  }
   let goal = '', a = -1, below = 330; // the game's own goal sits in a black box under the tomes
   for (let y = Math.round(190 * s); y < 470 * s && !goal; y++) {
     const i = 3 * (y * side.w + Math.round(27 * s)), dark = Math.max(side.d[i], side.d[i + 1], side.d[i + 2]) < 8; if (dark && a < 0) a = y;
     if (!dark && a >= 0) { if (y - a > 38 * s) goal = text(side, 66, a / s + 4, 356, y / s - 4, 17, null, 'pixter') || '?'; if (goal) below = y / s + 12; a = -1; }
   }
-  return { time, left, gold: whole(text(top, 415, 45, 545, 82, 17, '0123456789,')), price: whole(text(top, 1640, 42, 1722, 82, 17, '0123456789,')), level: readLevel(top), hp, shield, goal, below };
+  return { time, left, gold: whole(text(top, 415, 45, 545, 82, 17, '0123456789,')), price: whole(text(top, 1640, 42, 1722, 82, 17, '0123456789,')), level: readLevel(top), hp, goal, below };
 }
 const CARDY = { level: [367, 544, 721], shop: [392, 569, 746] };
 /** Middle of every card in layout units. Three cards have fixed places; fewer cards, or an item offer's text line, move them. */

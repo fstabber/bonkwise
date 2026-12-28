@@ -10,7 +10,7 @@ const stop = e => { console.error(e); app.exit(1); }; // never wait on an error 
 process.on('uncaughtException', stop); process.on('unhandledRejection', stop); setTimeout(() => stop('took too long'), (names.length * seconds + 40) * 1000);
 app.commandLine.appendSwitch('force-device-scale-factor', '1'); app.disableHardwareAcceleration();
 app.setPath('userData', path.join(out, 'game-profile'));
-const BEST = { 'level-late': 367, shop: 569, 'item-two': 480, 'level-many-items': 544, microwave: 400 }; let failed = false; // where the best card is, in layout units
+const BEST = { 'level-late': 367, shop: 569, 'item-two': 480, 'level-many-items': 544, microwave: 400, 'microwave-two': 400 }; let failed = false; // where the best card is, in layout units
 /** Height of the green badge in layout units, or null. */
 function bestBadge(img) {
   const { width: w, height: h } = img.getSize(), d = img.toBitmap(), s = w / 2000; let n = 0, sum = 0;
