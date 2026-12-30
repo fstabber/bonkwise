@@ -12,10 +12,12 @@ export interface Settings {
   readonly mode: Mode;
   /** The panel with what to focus on. */
   readonly focus: Switch;
+  /** The menu panel with what to buy, close quests, and what to unlock next. */
+  readonly progress: Switch;
   /** Megabonk's folder; empty to look for it in Steam's. */
   readonly game: string;
 }
-const DEFAULTS: Settings = { mode: 'fine', focus: 'on', game: '' };
+const DEFAULTS: Settings = { mode: 'fine', focus: 'on', progress: 'on', game: '' };
 
 /** The saved settings. Whatever is missing or wrong gets its default. */
 export function loadSettings(file: string): Settings {
@@ -26,10 +28,11 @@ export function loadSettings(file: string): Settings {
     // the first start
   }
   if (!isRecord(saved)) return DEFAULTS;
-  const { mode, focus, game } = saved;
+  const { mode, focus, progress, game } = saved;
   return {
     mode: isMode(mode) ? mode : DEFAULTS.mode,
     focus: isSwitch(focus) ? focus : DEFAULTS.focus,
+    progress: isSwitch(progress) ? progress : DEFAULTS.progress,
     game: typeof game === 'string' ? game : DEFAULTS.game,
   };
 }

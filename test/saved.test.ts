@@ -42,12 +42,12 @@ test('settings are kept, and wrong ones get their default', (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'bonkwise-'));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   const file = path.join(folder, 'settings.json');
-  const defaults = { mode: 'fine', focus: 'on', game: '' };
+  const defaults = { mode: 'fine', focus: 'on', progress: 'on', game: '' };
   assert.deepEqual(loadSettings(file), defaults);
-  const mine = { mode: 'hurt', focus: 'off', game: '/games/Megabonk' } as const;
+  const mine = { mode: 'hurt', focus: 'off', progress: 'off', game: '/games/Megabonk' } as const;
   saveSettings(file, mine);
   assert.deepEqual(loadSettings(file), mine);
-  fs.writeFileSync(file, '{"mode":"easy","focus":"off","game":7}');
+  fs.writeFileSync(file, '{"mode":"easy","focus":"off","progress":"maybe","game":7}');
   assert.deepEqual(loadSettings(file), { ...defaults, focus: 'off' });
   fs.writeFileSync(file, 'nothing useful');
   assert.deepEqual(loadSettings(file), defaults);

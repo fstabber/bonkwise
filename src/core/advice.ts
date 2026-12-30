@@ -53,10 +53,34 @@ export interface FocusPanel {
   y: number;
   focus: Focus;
 }
-export type Advice = Badges | FocusPanel;
+/** One row in the meta-progression panel (buy, close quest, or unlock next). */
+export interface ProgressItem {
+  title: string;
+  detail: string;
+  tone: Tone;
+}
+/** Buy next, close quests, and unlock next, shown in the menus between runs. */
+export interface ProgressSummary {
+  silver: number;
+  buy: ProgressItem[];
+  quests: ProgressItem[];
+  unlocks: ProgressItem[];
+}
+/** The panel shown in the menus between runs. */
+export interface ProgressPanel {
+  kind: 'progress';
+  w: number;
+  x: number;
+  y: number;
+  progress: ProgressSummary;
+}
+export type Advice = Badges | FocusPanel | ProgressPanel;
 
 /** The page draws in units of 1/2560 of the game's width: u is their size in pixels. top is where the window starts. */
-export type Drawing = (Badges & { u: number; top: number }) | (FocusPanel & { u: number });
+export type Drawing =
+  | (Badges & { u: number; top: number })
+  | (FocusPanel & { u: number })
+  | (ProgressPanel & { u: number });
 
 /** Messages from the app to the page, by channel. */
 export interface PageMessages {

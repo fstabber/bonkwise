@@ -3,11 +3,13 @@
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import type { FocusPanel } from './core/advice.ts';
+import type { FocusPanel, ProgressPanel, ProgressSummary } from './core/advice.ts';
 import { create } from './core/advisor.ts';
 import type { Run } from './core/advisor.ts';
 import { findGame, loadGame } from './core/assets.ts';
 import type { Game } from './core/assets.ts';
+import { loadCatalog } from './core/catalog.ts';
+import type { Catalog } from './core/catalog.ts';
 import { isMode } from './core/engine.ts';
 import type { Mode } from './core/engine.ts';
 import { focus } from './core/focus.ts';
@@ -15,7 +17,9 @@ import { readHud } from './core/hud.ts';
 import { fingerprint, headerTop, look } from './core/look.ts';
 import { image } from './core/picture.ts';
 import type { Picture } from './core/picture.ts';
+import { buildProgress } from './core/progress.ts';
 import { learn } from './core/reader.ts';
+import { findSaveDir, loadSave, saveStamp } from './core/save.ts';
 import { parseRun } from './core/saved.ts';
 import { must } from './core/util.ts';
 import type { FromWatcher, PlacedAdvice, ToWatcher } from './messages.ts';
@@ -36,6 +40,7 @@ interface Options {
   overlay: number;
   mode: Mode;
   focus: boolean;
+  progress: boolean;
 }
 
 class Watcher {
@@ -44,6 +49,11 @@ class Watcher {
   private readonly run: Run;
   private mode: Mode;
   private focusOn: boolean;
+  private progressOn: boolean;
+  private catalog: Catalog | null = null;
+  private saveDir: string | null = null;
+  private lastSaveStamp = '';
+  private cachedProgress: ProgressSummary | null = null;
   /** Rate the same offers again: the mode has changed. */
   private again = false;
   /** What is on the screen now, as text. */
@@ -59,13 +69,22 @@ class Watcher {
   private lookedAt = 0;
   private missed = 0;
 
-  constructor(platform: Platform, { saveFile, overlay, mode, focus: focusOn }: Options) {
+  constructor(
+    platform: Platform,
+    { saveFile, overlay, mode, focus: focusOn, progress: progressOn }: Options,
+  ) {
     this.platform = platform;
     this.saveFile = saveFile;
     this.mode = mode;
     this.focusOn = focusOn;
+    this.progressOn = progressOn;
     this.run = this.load();
     platform.prepareOverlay(overlay);
+  }
+
+  setCatalog(catalog: Catalog | null) {
+    this.catalog = catalog;
+    this.saveDir = catalog ? findSaveDir() : null;
   }
 
   private load(): Run {
@@ -98,6 +117,9 @@ class Watcher {
       case 'focus':
         this.focusOn = message.focus === 'on';
         break;
+      case 'progress':
+        this.progressOn = message.progress === 'on';
+        break;
     }
   }
 
@@ -123,16 +145,40 @@ class Watcher {
     const [x, y] = [Math.round(21 * s), Math.round(hud.below * s)];
     return { kind: 'focus', focus: advice, w: g.w, x, y };
   }
-  private updateFocus(g: GameWindow, justClosed: boolean) {
+  /** The menu progression panel, cached until Megabonk writes a new save. */
+  private menuProgress(g: GameWindow): ProgressPanel | null {
+    if (!this.progressOn || !this.catalog) return null;
+    this.saveDir ??= findSaveDir();
+    if (!this.saveDir) return null;
+    const stamp = saveStamp(this.saveDir);
+    if (stamp !== this.lastSaveStamp) {
+      this.lastSaveStamp = stamp;
+      const save = loadSave(this.saveDir);
+      this.cachedProgress = save ? buildProgress(this.catalog, save) : null;
+    }
+    const progress = this.cachedProgress;
+    if (!progress) return null;
+    if (!progress.buy.length && !progress.quests.length && !progress.unlocks.length) return null;
+    const u = g.w / 2560;
+    const x = g.w - Math.round(514 * u);
+    const y = Math.round(28 * u);
+    return { kind: 'progress', progress, w: g.w, x, y };
+  }
+
+  private updateIdle(g: GameWindow, justClosed: boolean) {
     if (!justClosed && Date.now() - this.lookedAt <= 900) return;
     this.lookedAt = Date.now();
     const panel = this.playing(g);
     if (panel) {
       this.missed = 0;
-      this.show({ ...panel, game: { x: g.x, y: g.y } });
+      if (this.focusOn) this.show({ ...panel, game: { x: g.x, y: g.y } });
+      else this.show(null);
     } else {
       this.missed++;
-      if (this.missed > 1 || justClosed) this.show(null); // one unreadable moment is no reason to blink
+      if (this.missed > 1 || justClosed) {
+        const progress = this.menuProgress(g);
+        this.show(progress ? { ...progress, game: { x: g.x, y: g.y } } : null);
+      }
     }
   }
 
@@ -162,7 +208,7 @@ class Watcher {
     if (this.top < 0 || !g) {
       this.print = '';
       this.tries = 0;
-      if (g && this.focusOn) this.updateFocus(g, before >= 0);
+      if (g && (this.focusOn || this.progressOn)) this.updateIdle(g, before >= 0);
       else this.show(null);
       return g ? 250 : 700;
     }
@@ -203,11 +249,11 @@ class Watcher {
 }
 
 /** The icons and letters from the player's own copy; null when they can't be used. main.ts then asks for the folder and starts this again. */
-function openGame(folder: string | undefined): Game | null {
+function openGame(folder: string | undefined): { game: Game; data: string } | null {
   let problem: string | null = null;
   try {
     const data = findGame(folder);
-    if (data) return loadGame(data);
+    if (data) return { game: loadGame(data), data };
   } catch (error) {
     problem = messageOf(error);
   }
@@ -215,17 +261,23 @@ function openGame(folder: string | undefined): Game | null {
   return null;
 }
 
-const [saveFile, mode, overlay, focusSwitch, gameFolder] = process.argv.slice(2);
+const [saveFile, mode, overlay, focusSwitch, gameFolder, progressSwitch] = process.argv.slice(2);
 const watcher = new Watcher(await loadPlatform(), {
   saveFile: must(saveFile, 'the file for the run'),
   overlay: Number(overlay),
   mode: isMode(mode) ? mode : 'fine',
   focus: focusSwitch !== 'off',
+  progress: progressSwitch !== 'off',
 });
 port.on('message', ({ data }: { data: ToWatcher }) => watcher.receive(data));
-const game = openGame(gameFolder);
-if (game) {
-  learn(game);
-  tell({ type: 'font', font: game.ttf.toString('base64') });
+const opened = openGame(gameFolder);
+if (opened) {
+  learn(opened.game);
+  try {
+    watcher.setCatalog(loadCatalog(opened.data));
+  } catch {
+    // quest & unlock catalog is optional
+  }
+  tell({ type: 'font', font: opened.game.ttf.toString('base64') });
   await watcher.watch();
 }

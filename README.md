@@ -1,6 +1,6 @@
 # <img src="static/icon.png" width="40" alt=""> Bonkwise
 
-An overlay for Megabonk. It shows Take, Okay or Weak beside each level-up, shrine reward, item offer and shop item, and tells you when Refresh, Banish or Skip is the better move. At a microwave it picks the item worth cloning. While you play, a small panel under the game's goal says what to focus on: a chest you can afford, the boss portal when time runs short, or what your build needs. It looks at the game's window, reads the offers and your build, and works out what helps most. It isn't a mod and doesn't change the game.
+An overlay for Megabonk. It shows Take, Okay or Weak beside each level-up, shrine reward, item offer and shop item, and tells you when Refresh, Banish or Skip is the better move. At a microwave it picks the item worth cloning. While you play, a small panel under the game's goal says what to focus on: a chest you can afford, the boss portal when time runs short, or what your build needs. Between runs in the menus, a panel in the top-right shows what to buy next, which quests you're closest to finishing, and what to unlock next. It looks at the game's window, reads the offers, your build and your local save, and works out what helps most. It isn't a mod and doesn't change the game.
 
 ![Take, Okay and Weak badges beside three upgrades in Megabonk](screenshot.jpg)
 
@@ -16,7 +16,7 @@ Then play. The badges appear when an offer screen opens and go away with it.
 
 The advice is a good guess, not a guarantee. It compares what each offer adds to your build right now, partly with estimates, and it can't see the enemies or how you play.
 
-- **Tray icon:** choose how your run is going ("I keep dying" favours survival, "Enemies won't die" favours damage), hide the focus panel, or quit. No tray? Start it again with `--mode=hurt`, `--mode=slow`, `--mode=fine`, `--focus=off`, `--focus=on` or `--quit`.
+- **Tray icon:** choose how your run is going ("I keep dying" favours survival, "Enemies won't die" favours damage), hide the focus or quests & unlocks panel, or quit. No tray? Start it again with `--mode=hurt`, `--mode=slow`, `--mode=fine`, `--focus=off`, `--focus=on`, `--progress=off`, `--progress=on` or `--quit`.
 - **Megabonk's folder:** it reads the icons and letters from your copy of the game, so Megabonk has to be installed. It looks through your Steam libraries and asks for the folder if it can't find it. You can also start it once with `--game=<folder>`.
 - **Game settings:** English, a 16:9 screen, 1920x1080 or larger, full screen or borderless. On Windows use borderless if no badges appear.
 - **Privacy:** it only looks while Megabonk is the window you're using. Pictures stay in memory and nothing is sent anywhere. Only the current run is saved, as text.

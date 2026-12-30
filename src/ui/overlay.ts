@@ -1,4 +1,11 @@
-import type { Badge, Drawing, Focus, OverlayApi } from '../core/advice.ts';
+import type {
+  Badge,
+  Drawing,
+  Focus,
+  OverlayApi,
+  ProgressItem,
+  ProgressSummary,
+} from '../core/advice.ts';
 
 declare global {
   interface Window {
@@ -43,6 +50,33 @@ function panel(f: Focus): HTMLElement {
   if (f.n) box.append(element('p', '', f.n));
   return box;
 }
+function progressSection(heading: string, items: readonly ProgressItem[]): HTMLElement | null {
+  if (!items.length) return null;
+  const sec = element('div', 'prog-sec');
+  sec.append(element('div', 'prog-h', heading));
+  for (const item of items) {
+    const row = element('div', `prog-row ${item.tone}`);
+    row.append(element('span', 'prog-t', item.title), element('span', 'prog-d', item.detail));
+    sec.append(row);
+  }
+  return sec;
+}
+function progressPanel(p: ProgressSummary): HTMLElement {
+  const box = element('div', 'progress');
+  const top = element('div', 'prog-top');
+  top.append(
+    element('b', '', 'Next goals'),
+    element('span', 'prog-silver', `${p.silver.toLocaleString('en-US')} Silver`),
+  );
+  box.append(top);
+  const sections = [
+    progressSection('Buy next', p.buy),
+    progressSection('Close quests', p.quests),
+    progressSection('Unlock next', p.unlocks),
+  ];
+  for (const sec of sections) if (sec) box.append(sec);
+  return box;
+}
 
 function draw(a: Drawing | null) {
   document.body.replaceChildren();
@@ -51,6 +85,11 @@ function draw(a: Drawing | null) {
   if (a.kind === 'focus') {
     document.body.append(panel(a.focus));
     document.querySelectorAll('.focus b, .focus p').forEach(fit);
+    return;
+  }
+  if (a.kind === 'progress') {
+    document.body.append(progressPanel(a.progress));
+    document.querySelectorAll('.prog-t, .prog-d').forEach(fit);
     return;
   }
   if (a.head) {

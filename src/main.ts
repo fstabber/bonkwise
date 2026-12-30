@@ -60,14 +60,20 @@ class Bonkwise {
     this.watch();
   }
 
-  /** Commands, also for a copy that is already running: --quit, --mode=hurt, --focus=off */
+  /** Commands, also for a copy that is already running: --quit, --mode=hurt, --focus=off, --progress=off */
   private command(argv: readonly string[]) {
     if (argv.includes('--quit')) app.quit();
     const value = (name: string) =>
       argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-    const [mode, focus, game] = [value('mode'), value('focus'), value('game')];
+    const [mode, focus, progress, game] = [
+      value('mode'),
+      value('focus'),
+      value('progress'),
+      value('game'),
+    ];
     if (isMode(mode)) this.change({ mode });
     if (isSwitch(focus)) this.change({ focus });
+    if (isSwitch(progress)) this.change({ progress });
     if (game && !this.watcher) this.change({ game: path.resolve(game) });
   }
   private change(settings: Partial<Settings>) {
@@ -75,10 +81,11 @@ class Bonkwise {
     saveSettings(this.file('settings.json'), this.settings);
     if (settings.mode) this.toWatcher({ type: 'mode', mode: settings.mode });
     if (settings.focus) this.toWatcher({ type: 'focus', focus: settings.focus });
+    if (settings.progress) this.toWatcher({ type: 'progress', progress: settings.progress });
     this.updateMenu();
   }
   private updateMenu() {
-    const { mode, focus } = this.settings;
+    const { mode, focus, progress } = this.settings;
     this.tray?.setContextMenu(
       Menu.buildFromTemplate([
         ...entriesOf(MODE_LABELS).map(([m, label]) => ({
@@ -93,6 +100,12 @@ class Bonkwise {
           type: 'checkbox',
           checked: focus === 'on',
           click: () => this.change({ focus: focus === 'on' ? 'off' : 'on' }),
+        },
+        {
+          label: 'Show quests & unlocks',
+          type: 'checkbox',
+          checked: progress === 'on',
+          click: () => this.change({ progress: progress === 'on' ? 'off' : 'on' }),
         },
         { type: 'separator' },
         { label: 'Quit', click: () => app.quit() },
@@ -111,8 +124,8 @@ class Bonkwise {
   private watch() {
     const linux = process.platform === 'linux';
     const id = linux ? this.win.getNativeWindowHandle().readUInt32LE(0) : 0;
-    const { mode, focus, game } = this.settings;
-    const args = [this.file('run.json'), mode, String(id), focus, game];
+    const { mode, focus, game, progress } = this.settings;
+    const args = [this.file('run.json'), mode, String(id), focus, game, progress];
     const watcher = utilityProcess.fork(here('watcher.js'), args, {
       serviceName: 'Bonkwise watcher',
     });
@@ -186,6 +199,15 @@ class Bonkwise {
       const height = Math.round((advice.focus.n ? 107 : 84) * u);
       const [x, y] = [game.x + advice.x, game.y + advice.y];
       this.win.setBounds({ x, y, width: Math.round(430 * u), height });
+      return { ...advice, u };
+    }
+    if (advice.kind === 'progress') {
+      const { buy, quests, unlocks } = advice.progress;
+      const sections = [buy, quests, unlocks].filter((list) => list.length > 0);
+      const rows = buy.length + quests.length + unlocks.length;
+      const height = Math.round((56 + sections.length * 36 + rows * 52) * u);
+      const [x, y] = [game.x + advice.x, game.y + advice.y];
+      this.win.setBounds({ x, y, width: Math.round(490 * u), height });
       return { ...advice, u };
     }
     const middles = advice.cards.map((c) => c.y);

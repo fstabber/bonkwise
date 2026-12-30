@@ -14,4 +14,7 @@ export type FromWatcher =
   /** The game's files can't be used. Without a problem, they weren't found. */
   | { type: 'missing'; problem: string | null };
 
-export type ToWatcher = { type: 'mode'; mode: Mode } | { type: 'focus'; focus: Switch };
+export type ToWatcher =
+  | { type: 'mode'; mode: Mode }
+  | { type: 'focus'; focus: Switch }
+  | { type: 'progress'; progress: Switch };

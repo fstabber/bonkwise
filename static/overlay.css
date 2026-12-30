@@ -100,6 +100,80 @@ p + p {
 .focus p {
   white-space: nowrap;
 }
+.progress {
+  box-sizing: border-box;
+  width: 100%;
+  padding: calc(12px * var(--u)) calc(15px * var(--u));
+  background: #141b19e8;
+  border: calc(3px * var(--u)) solid #ffd447;
+}
+.prog-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(10px * var(--u));
+  padding-bottom: calc(6px * var(--u));
+  border-bottom: calc(2px * var(--u)) solid #2a3732;
+}
+.prog-top b {
+  color: #ffd447;
+  font-size: calc(30px * var(--u));
+}
+.prog-silver {
+  color: #d8e2dc;
+  font:
+    700 calc(18px * var(--u)) / 1.1 Inter,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+.prog-sec {
+  margin-top: calc(10px * var(--u));
+}
+.prog-h {
+  color: #ffd447;
+  font:
+    700 calc(14px * var(--u)) / 1.2 Inter,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: calc(4px * var(--u));
+}
+.prog-row {
+  --tint: #a9b3ae;
+  padding: calc(4px * var(--u)) 0 calc(4px * var(--u)) calc(9px * var(--u));
+  margin-top: calc(4px * var(--u));
+  border-left: calc(4px * var(--u)) solid var(--tint);
+}
+.prog-row.good {
+  --tint: #5ce685;
+}
+.prog-row.mid {
+  --tint: #ffb84d;
+}
+.prog-t {
+  display: block;
+  color: #fff;
+  font:
+    700 calc(17px * var(--u)) / 1.2 Inter,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+.prog-d {
+  display: block;
+  color: #c9d3ce;
+  font:
+    400 calc(14px * var(--u)) / 1.25 Inter,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
 canvas {
   display: block;
   width: calc(80px * var(--u));
