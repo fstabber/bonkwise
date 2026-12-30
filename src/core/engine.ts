@@ -195,14 +195,14 @@ export function totalDamage(S: Build): number {
 
 function survival(S: Build): number {
   const { g } = S;
-  const health = g.hp * (countOf(S, 'Leeching Crystal') ? 1.5 : 1) + 1.3 * g.shield;
+  const health = g.hp * (countOf(S, 'Leeching Crystal') ? 1.5 : 1) + 1.1 * g.shield;
   const effective =
     Math.max(10, health) / (1 - Math.min(0.85, g.armor)) / (1 - Math.min(0.75, g.eva));
   let s =
-    45 * Math.log(effective) +
-    40 * (1 - Math.pow(0.4, Math.max(0, g.jump))) +
-    75 * Math.log(Math.max(0.5, g.move)) +
-    40 * Math.log(1 + 1.5 * g.ls) +
+    28 * Math.log(effective) +
+    32 * (1 - Math.pow(0.4, Math.max(0, g.jump))) +
+    42 * Math.log(Math.max(0.5, g.move)) +
+    32 * Math.log(1 + 1.5 * g.ls) +
     8 * Math.log(1 + g.regen / 60) +
     12 * Math.log(Math.max(0.5, g.kb)) +
     g.thorns * 0.08 +

@@ -168,7 +168,7 @@ const TOME_TABLE = {
   'Precision Tome': { stat: 'cc', step: 0.07, tier: 'A' },
   'XP Tome': { stat: 'xp', step: 0.07, tier: 'S' },
   'Luck Tome': { stat: 'luck', step: 0.07, tier: 'S' },
-  'Agility Tome': { stat: 'move', step: 0.15, tier: 'A' },
+  'Agility Tome': { stat: 'move', step: 0.15, tier: 'B' },
   'Size Tome': { stat: 'size', step: 0.1, tier: 'B' },
   'HP Tome': { stat: 'hp', step: 25, tier: 'B' },
   'Shield Tome': { stat: 'shield', step: 25, tier: 'B' },

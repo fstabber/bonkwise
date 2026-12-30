@@ -177,9 +177,22 @@ test('a first tome is the one players rate highest when the points are close', (
   const health = tome('HP Tome', [['hp', 0, 25]]);
   const armor = tome('Armor Tome', [['armor', 0, 0.12]]);
   const xp = tome('XP Tome', [['xp', 0, 0.07]]);
-  assert.deepEqual(words(see(create(), build, [health, xp, armor])), ['Okay', 'Take', 'Okay']);
+  assert.deepEqual(words(see(create(), build, [health, xp, armor])), ['Okay', 'Take', 'Weak']);
   const [first] = see(create(), build, [item('Gamba Tome'), xp, armor]).cards;
   assert.equal(first?.s, 'Not in my data yet');
+});
+
+test('damage and scaling tomes beat agility and shield in fine mode', () => {
+  const build = inv([
+    ['Revolver', 2],
+    ['Aura', 1],
+  ]);
+  const agility = tome('Agility Tome', [['move', 1, 1.15]]);
+  const shield = tome('Shield Tome', [['shield', 0, 25]]);
+  const damage = tome('Damage Tome', [['dmg', 1, 1.08]]);
+  const luck = tome('Luck Tome', [['luck', 0, 0.07]]);
+  assert.equal(see(create(), build, [agility, shield, damage]).cards[2]?.t, 'Take');
+  assert.equal(see(create(), build, [agility, shield, luck]).cards[2]?.t, 'Take');
 });
 
 const lateBuild = inv(
