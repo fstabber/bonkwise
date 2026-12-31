@@ -20,6 +20,8 @@ export interface UnlockDef {
   readonly name: string;
   readonly purchaseKeys: readonly string[];
   readonly questId: string | null;
+  /** Characters also require owning their starting weapon before they can be bought. */
+  readonly requiresWeapon?: string;
 }
 
 export interface ShopDef {
@@ -198,16 +200,12 @@ function parseQuest(o: UnityObject, strings: ReadonlyMap<bigint, string>): Quest
   return { id: o.name, description, statName, target: Math.max(0, target) };
 }
 
-/** Finds the first referenced a_* achievement ID inside a MonoBehaviour. */
-function findQuestRef(
-  b: Buffer,
-  start: number,
-  achByPathId: ReadonlyMap<number, string>,
-): string | null {
+/** Finds the first referenced object name matching a PathID map inside a MonoBehaviour. */
+function findRef(b: Buffer, start: number, byPathId: ReadonlyMap<number, string>): string | null {
   for (let off = start; off + 12 <= b.length; off += 4) {
     if (b.readInt32LE(off) !== 0) continue;
-    const ach = achByPathId.get(Number(b.readBigInt64LE(off + 4)));
-    if (ach) return ach;
+    const hit = byPathId.get(Number(b.readBigInt64LE(off + 4)));
+    if (hit) return hit;
   }
   return null;
 }
@@ -259,6 +257,11 @@ export function loadCatalog(dataFolder: string): Catalog | null {
   const charSid = sidOf('Calcium');
   const shopSid = sidOf('Refresh');
 
+  const weaponByPathId = new Map<number, string>();
+  for (const o of scripts) {
+    if (o.scriptPathId === weaponSid) weaponByPathId.set(o.pathId, o.name);
+  }
+
   const unlocks: UnlockDef[] = [];
   const shop: ShopDef[] = [];
 
@@ -269,7 +272,7 @@ export function loadCatalog(dataFolder: string): Catalog | null {
       if (!meta) continue;
       const b = o.read();
       if (b.length < o.body + 44) continue;
-      const questId = findQuestRef(b, o.body, achByPathId);
+      const questId = findRef(b, o.body, achByPathId);
       const questIds = [
         ...(questId ? [questId] : []),
         ...(meta.extra && quests.has(meta.extra) ? [meta.extra] : []),
@@ -293,12 +296,17 @@ export function loadCatalog(dataFolder: string): Catalog | null {
     if (!kind) continue;
 
     const b = o.read();
-    const questId = findQuestRef(b, o.body, achByPathId);
+    const questId = findRef(b, o.body, achByPathId);
+    const requiresWeapon = kind === 'character' ? findRef(b, o.body, weaponByPathId) : null;
     const name = localizedName(b, o.body, o.name, kind, strings);
     const stripped = o.name.replace(/^(Weapon|Tome)/, '');
     const aliases = PURCHASE_ALIASES[o.name] ?? [];
     const purchaseKeys = [...new Set([norm(o.name), norm(stripped), norm(name), ...aliases])];
-    unlocks.push({ kind, assetName: o.name, name, purchaseKeys, questId });
+    unlocks.push(
+      requiresWeapon
+        ? { kind, assetName: o.name, name, purchaseKeys, questId, requiresWeapon }
+        : { kind, assetName: o.name, name, purchaseKeys, questId },
+    );
   }
 
   return { quests, unlocks, shop };

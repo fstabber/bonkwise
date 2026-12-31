@@ -134,6 +134,16 @@ export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary
   const unlockNow: { item: ProgressItem; priority: number }[] = [];
   const saveFor: { item: ProgressItem; priority: number }[] = [];
 
+  const weaponsByAsset = new Map<string, UnlockDef>();
+  for (const u of catalog.unlocks) {
+    if (u.kind === 'weapon') weaponsByAsset.set(u.assetName, u);
+  }
+  const hasWeapon = (assetName: string) => {
+    const w = weaponsByAsset.get(assetName);
+    if (!w) return true;
+    return !w.questId || isPurchased(w, save);
+  };
+
   for (const s of catalog.shop) {
     const level = save.shopItems[s.shopKey] ?? 0;
     if (level >= s.maxLevel) continue;
@@ -155,10 +165,22 @@ export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary
     if (!u.questId) continue;
     if (!save.achievements.has(u.questId)) continue;
     if (isPurchased(u, save)) continue;
-    unlockNow.push({
-      priority: unlockPriority(u),
-      item: { title: u.name, detail: 'Unlocked — buy in Unlocks', tone: 'good' },
-    });
+    if (u.requiresWeapon && !hasWeapon(u.requiresWeapon)) continue;
+    const where = u.kind === 'character' ? 'Character Select' : 'Unlocks';
+    const price = save.unlockPrices?.[u.assetName];
+    const short = price !== undefined ? Math.max(0, price - save.silver) : 0;
+    const detail =
+      price === undefined
+        ? `Unlocked — buy in ${where}`
+        : short === 0
+          ? `${price} Silver — buy in ${where}`
+          : `${price} Silver (need ${short} more) · ${where}`;
+    const tone: Tone = short === 0 ? 'good' : 'mid';
+    if (short === 0) {
+      unlockNow.push({ priority: unlockPriority(u), item: { title: u.name, detail, tone } });
+    } else if (unlockPriority(u) >= 75) {
+      saveFor.push({ priority: unlockPriority(u), item: { title: u.name, detail, tone } });
+    }
   }
 
   shopNow.sort((a, b) => b.priority - a.priority);

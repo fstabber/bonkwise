@@ -270,6 +270,55 @@ static void build_shop_prices_json(const Il2CppApi *api, Il2CppDomain *domain, c
     }
     pos += (size_t)snprintf(out + pos, out_sz - pos, "]");
   }
+  pos += (size_t)snprintf(out + pos, out_sz - pos, "}");
+  (void)pos;
+}
+
+/* Queries UnlockableBase.GetPrice() for every character, weapon, tome and item via DataManager. */
+static void build_unlock_prices_json(const Il2CppApi *api, Il2CppDomain *domain, char *out,
+                                     size_t out_sz) {
+  Il2CppClass *dm_cls = find_class(api, domain, "", "DataManager");
+  Il2CppClass *ub_cls = find_class(api, domain, "Assets.Scripts.Saves___Serialization.Progression.Achievements", "UnlockableBase");
+  if (!ub_cls) ub_cls = find_class(api, domain, "", "UnlockableBase");
+  Il2CppClass *uobj_cls = find_class(api, domain, "UnityEngine", "Object");
+  Il2CppObject *dm = get_singleton(api, dm_cls);
+  if (!dm || !dm_cls || !uobj_cls) {
+    snprintf(out, out_sz, "{}");
+    return;
+  }
+  const MethodInfo *get_name = api->class_get_method_from_name(uobj_cls, "get_name", 0);
+  const MethodInfo *get_price = ub_cls ? api->class_get_method_from_name(ub_cls, "GetPrice", 0) : NULL;
+  const MethodInfo *get_char = api->class_get_method_from_name(dm_cls, "GetCharacterData", 1);
+  if (!get_name || !get_price) {
+    snprintf(out, out_sz, "{}");
+    return;
+  }
+  size_t pos = 0;
+  pos += (size_t)snprintf(out + pos, out_sz - pos, "{");
+  int first = 1;
+  if (get_char) {
+    for (int32_t cid = 0; cid < 32; cid++) {
+      void *a1[1] = {&cid};
+      Il2CppObject *exc = NULL;
+      Il2CppObject *cdata = api->runtime_invoke(get_char, dm, a1, &exc);
+      if (exc || !cdata) continue;
+      exc = NULL;
+      Il2CppString *nstr = api->runtime_invoke(get_name, cdata, NULL, &exc);
+      if (exc || !nstr) continue;
+      exc = NULL;
+      Il2CppObject *pres = api->runtime_invoke(get_price, cdata, NULL, &exc);
+      if (exc || !pres) continue;
+      int32_t price = *(int32_t *)api->object_unbox(pres);
+      size_t nlen = 0;
+      char *name = utf16_to_utf8(api->string_chars(nstr), api->string_length(nstr), &nlen);
+      if (name && nlen > 0 && pos + nlen + 32 < out_sz) {
+        pos += (size_t)snprintf(out + pos, out_sz - pos, "%s\"%s\":%d", first ? "" : ",", name,
+                                price);
+        first = 0;
+      }
+      free(name);
+    }
+  }
   snprintf(out + pos, out_sz - pos, "}");
 }
 
@@ -289,11 +338,6 @@ static void *bridge_thread(void *arg) {
   bridge_log("resolved GameAssembly.so & IL2CPP API\n");
 
   Il2CppDomain *domain = api.domain_get();
-  Il2CppThread *thread = api.thread_attach(domain);
-  if (!thread) {
-    bridge_log("thread_attach failed\n");
-    return NULL;
-  }
 
   Il2CppClass *save_mgr_cls = NULL;
   FieldInfo *prog_field = NULL;
@@ -301,13 +345,22 @@ static void *bridge_thread(void *arg) {
   const MethodInfo *serialize = NULL;
   int serialize_args = 1;
   char shop_prices[2048] = "{}";
+  char unlock_prices[8192] = "{}";
   int got_prices = 0;
+  int got_unlock_prices = 0;
   int logged_ready = 0;
 
   char *last_payload = NULL;
   size_t last_len = 0;
 
   while (g_running) {
+    /* Attach only for the brief read and detach before sleeping so il2cpp_shutdown never deadlocks on Win+Q. */
+    Il2CppThread *thread = api.thread_attach(domain);
+    if (!thread) {
+      usleep(500000);
+      continue;
+    }
+
     if (!save_mgr_cls) {
       save_mgr_cls = find_class(&api, domain, "", "SaveManager");
       if (save_mgr_cls) {
@@ -356,6 +409,13 @@ static void *bridge_thread(void *arg) {
         bridge_log("shopPrices: %s\n", shop_prices);
       }
     }
+    if (!got_unlock_prices) {
+      build_unlock_prices_json(&api, domain, unlock_prices, sizeof(unlock_prices));
+      if (strlen(unlock_prices) > 4) {
+        got_unlock_prices = 1;
+        bridge_log("unlockPrices: %s\n", unlock_prices);
+      }
+    }
 
     if (save_mgr_cls && prog_field && serialize) {
       Il2CppObject *inst = get_singleton(&api, save_mgr_cls);
@@ -370,12 +430,13 @@ static void *bridge_thread(void *arg) {
         char *sjson = stats ? serialize_obj(&api, serialize, serialize_args, stats, &slen) : NULL;
 
         if (pjson && plen > 2) {
-          size_t total = 32 + plen + 12 + (sjson ? slen : 4) + 16 + strlen(shop_prices) + 4;
+          size_t total = 32 + plen + 12 + (sjson ? slen : 4) + 16 + strlen(shop_prices) + 18 +
+                         strlen(unlock_prices) + 4;
           char *payload = malloc(total);
           if (payload) {
             int n = snprintf(payload, total,
-                             "{\"progression\":%s,\"stats\":%s,\"shopPrices\":%s}", pjson,
-                             sjson ? sjson : "null", shop_prices);
+                             "{\"progression\":%s,\"stats\":%s,\"shopPrices\":%s,\"unlockPrices\":%s}",
+                             pjson, sjson ? sjson : "null", shop_prices, unlock_prices);
             if (n > 0 && ((size_t)n != last_len || !last_payload ||
                           memcmp(payload, last_payload, (size_t)n) != 0)) {
               write_atomic(payload, (size_t)n);
@@ -395,11 +456,11 @@ static void *bridge_thread(void *arg) {
         free(sjson);
       }
     }
+    api.thread_detach(thread);
     usleep(500000);
   }
 
   free(last_payload);
-  api.thread_detach(thread);
   return NULL;
 }
 

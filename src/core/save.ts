@@ -21,6 +21,8 @@ export interface SaveData {
   readonly stats: ReadonlyMap<string, number>;
   /** Exact per-level Silver prices reported by Megabonk's live bridge, when available. */
   readonly shopPrices?: Readonly<Record<string, readonly number[]>>;
+  /** Exact Silver prices per unlockable (by Unity asset name) from the live bridge, when available. */
+  readonly unlockPrices?: Readonly<Record<string, number>>;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -40,6 +42,7 @@ export function parseSave(
   progression: unknown,
   statsObj: unknown,
   shopPricesObj?: unknown,
+  unlockPricesObj?: unknown,
 ): SaveData | null {
   if (!isRecord(progression)) return null;
   const silver = typeof progression['silver'] === 'number' ? progression['silver'] : 0;
@@ -82,9 +85,22 @@ export function parseSave(
     }
   }
 
-  return Object.keys(shopPrices).length
-    ? { silver, shopItems, achievements, purchases, stats, shopPrices }
-    : { silver, shopItems, achievements, purchases, stats };
+  const unlockPrices: Record<string, number> = {};
+  if (isRecord(unlockPricesObj)) {
+    for (const [k, v] of Object.entries(unlockPricesObj)) {
+      if (typeof v === 'number' && v >= 0) unlockPrices[k] = v;
+    }
+  }
+
+  return {
+    silver,
+    shopItems,
+    achievements,
+    purchases,
+    stats,
+    ...(Object.keys(shopPrices).length ? { shopPrices } : {}),
+    ...(Object.keys(unlockPrices).length ? { unlockPrices } : {}),
+  };
 }
 
 /** Candidate CloudDir folders where Megabonk keeps progression.json and stats.json. */
@@ -204,7 +220,12 @@ export function loadLiveSave(liveFile: string): SaveData | null {
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(liveFile, 'utf8'));
     if (!isRecord(parsed)) return null;
-    return parseSave(parsed['progression'], parsed['stats'], parsed['shopPrices']);
+    return parseSave(
+      parsed['progression'],
+      parsed['stats'],
+      parsed['shopPrices'],
+      parsed['unlockPrices'],
+    );
   } catch {
     return null;
   }
