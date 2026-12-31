@@ -205,6 +205,7 @@ function survival(S: Build): number {
     32 * Math.log(1 + 1.5 * g.ls) +
     8 * Math.log(1 + g.regen / 60) +
     12 * Math.log(Math.max(0.5, g.kb)) +
+    4 * Math.log(Math.max(1, g.jh / 7)) +
     g.thorns * 0.08 +
     g.over * 0.1;
   for (const { n, c } of S.items) {

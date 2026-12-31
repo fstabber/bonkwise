@@ -203,6 +203,22 @@ const lateBuild = inv(
   [['Damage Tome', 5]],
 );
 
+test('charge shrine takes a harmless free stat instead of ignoring', () => {
+  const build = inv([
+    ['Revolver', 4],
+    ['Aura', 2],
+  ]);
+  const shrine = [
+    { k: 's' as const, n: 'dur' as const, amt: 0.08, rarity: 'Common' as const },
+    { k: 's' as const, n: 'diff' as const, amt: 0.096, rarity: 'Uncommon' as const },
+    { k: 's' as const, n: 'jh' as const, amt: 0.84, rarity: 'Uncommon' as const },
+  ];
+  const res = see(create(), build, shrine, { screen: 'shrine' });
+  assert.equal(res.head, '');
+  assert.equal(res.cards[2]?.t, 'Take');
+  assert.equal(res.cards[1]?.t, 'Avoid');
+});
+
 test('skip and banish only when every offer is worse than nothing', () => {
   const junk = [tome('Silver Tome'), tome('Knockback Tome'), tome('Golden Tome')];
   const headWith = (banish: number, skip: number, refresh: number) =>

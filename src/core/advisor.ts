@@ -432,7 +432,8 @@ export function advise(run: Run, r: OfferReading, mode: Mode): Advised {
   const buyable = rated.filter((x) => !x.short);
 
   const leader = highest(buyable, (x) => x.v);
-  const best = leader && (leader.v > 0 || choice) ? leader : undefined;
+  const free = r.screen === 'shrine';
+  const best = leader && (leader.v > 0 || choice || (free && leader.v >= 0)) ? leader : undefined;
   const top = best ? best.v : 1;
   const decision: Decision =
     choice && allRead && rated.length ? decide(S, rated, r.buttons) : { act: 'take', i: -1 };
@@ -452,7 +453,8 @@ export function advise(run: Run, r: OfferReading, mode: Mode): Advised {
       if (banish) return ['Banish', 'mid'];
       if (x === best) {
         if (decision.act !== 'take') return ['Or this', 'mid'];
-        return top > 0 ? ['Take', 'good'] : ['Least bad', 'mid'];
+        if (top > 0) return ['Take', 'good'];
+        return free ? ['Take', 'mid'] : ['Least bad', 'mid'];
       }
       if (v <= 0.3) {
         if (e.score < -0.5) return ['Avoid', 'bad'];
@@ -480,7 +482,7 @@ export function advise(run: Run, r: OfferReading, mode: Mode): Advised {
   const headline = () => {
     if (decision.act !== 'take') return HEADLINE[decision.act];
     if (!allRead) return '';
-    if (buyable.length && (!best || top <= 0)) {
+    if (buyable.length && (!best || (top <= 0 && !free))) {
       if (r.screen === 'shop') return 'None help: leave';
       return r.screen === 'shrine' ? 'None help: ignore' : 'None help much';
     }
