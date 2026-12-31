@@ -103,7 +103,7 @@ p + p {
 .progress {
   box-sizing: border-box;
   width: 100%;
-  padding: calc(12px * var(--u)) calc(15px * var(--u));
+  padding: calc(10px * var(--u)) calc(13px * var(--u));
   background: #141b19e8;
   border: calc(3px * var(--u)) solid #ffd447;
 }
@@ -112,40 +112,40 @@ p + p {
   align-items: baseline;
   justify-content: space-between;
   gap: calc(10px * var(--u));
-  padding-bottom: calc(6px * var(--u));
+  padding-bottom: calc(5px * var(--u));
   border-bottom: calc(2px * var(--u)) solid #2a3732;
 }
 .prog-top b {
   color: #ffd447;
-  font-size: calc(30px * var(--u));
+  font-size: calc(26px * var(--u));
 }
 .prog-silver {
   color: #d8e2dc;
   font:
-    700 calc(18px * var(--u)) / 1.1 Inter,
+    700 calc(16px * var(--u)) / 1.1 Inter,
     'Segoe UI',
     system-ui,
     sans-serif;
   white-space: nowrap;
 }
 .prog-sec {
-  margin-top: calc(10px * var(--u));
+  margin-top: calc(8px * var(--u));
 }
 .prog-h {
   color: #ffd447;
   font:
-    700 calc(14px * var(--u)) / 1.2 Inter,
+    700 calc(13px * var(--u)) / 1.2 Inter,
     'Segoe UI',
     system-ui,
     sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  margin-bottom: calc(4px * var(--u));
+  margin-bottom: calc(3px * var(--u));
 }
 .prog-row {
   --tint: #a9b3ae;
-  padding: calc(4px * var(--u)) 0 calc(4px * var(--u)) calc(9px * var(--u));
-  margin-top: calc(4px * var(--u));
+  padding: calc(3px * var(--u)) 0 calc(3px * var(--u)) calc(8px * var(--u));
+  margin-top: calc(3px * var(--u));
   border-left: calc(4px * var(--u)) solid var(--tint);
 }
 .prog-row.good {
@@ -158,7 +158,7 @@ p + p {
   display: block;
   color: #fff;
   font:
-    700 calc(17px * var(--u)) / 1.2 Inter,
+    700 calc(16px * var(--u)) / 1.2 Inter,
     'Segoe UI',
     system-ui,
     sans-serif;
@@ -168,11 +168,59 @@ p + p {
   display: block;
   color: #c9d3ce;
   font:
-    400 calc(14px * var(--u)) / 1.25 Inter,
+    400 calc(13px * var(--u)) / 1.2 Inter,
     'Segoe UI',
     system-ui,
     sans-serif;
   white-space: nowrap;
+}
+.mode-pill {
+  --tint: #5ce685;
+  display: flex;
+  align-items: center;
+  gap: calc(7px * var(--u));
+  margin-top: calc(6px * var(--u));
+  padding-top: calc(5px * var(--u));
+  border-top: calc(1px * var(--u)) solid #2a3732;
+  font:
+    600 calc(14px * var(--u)) / 1.1 Inter,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  color: var(--tint);
+}
+.mode-pill.good {
+  --tint: #5ce685;
+}
+.mode-pill.mid {
+  --tint: #ffb84d;
+}
+.mode-pill.bad {
+  --tint: #ff8175;
+}
+.mode-dot {
+  width: calc(8px * var(--u));
+  height: calc(8px * var(--u));
+  border-radius: 50%;
+  background: var(--tint);
+  flex: none;
+}
+.mode-key {
+  margin-left: auto;
+  padding: calc(1px * var(--u)) calc(6px * var(--u));
+  border: calc(1px * var(--u)) solid #4b5d56;
+  color: #c9d3ce;
+  font-size: calc(12px * var(--u));
+}
+.badges-mode {
+  position: absolute;
+  left: calc(11px * var(--u));
+  right: 0;
+  bottom: calc(2px * var(--u));
+  margin-top: 0;
+  padding: calc(5px * var(--u)) calc(10px * var(--u));
+  background: #141b19e8;
+  border: calc(2px * var(--u)) solid #2a3732;
 }
 canvas {
   display: block;

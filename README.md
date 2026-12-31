@@ -16,7 +16,7 @@ Then play. The badges appear when an offer screen opens and go away with it.
 
 The advice is a good guess, not a guarantee. It compares what each offer adds to your build right now, partly with estimates, and it can't see the enemies or how you play.
 
-- **Tray icon:** choose how your run is going ("I keep dying" favours survival, "Enemies won't die" favours damage), hide the focus or quests & unlocks panel, or quit. No tray? Start it again with `--mode=hurt`, `--mode=slow`, `--mode=fine`, `--focus=off`, `--focus=on`, `--progress=off`, `--progress=on` or `--quit`.
+- **Tray icon & hotkey:** starts in **Auto** mode (detects whether you're doing fine, taking heavy damage, or killing slowly from your HUD) and shows the current state in the overlay. Press **`F8`** anytime to cycle modes (`Auto`, "Doing fine", "I keep dying", "Enemies won't die"), or change it from the tray menu along with hiding the focus or quests & unlocks panel. No tray? Start it again with `--mode=auto`, `--mode=hurt`, `--mode=slow`, `--mode=fine`, `--focus=off`, `--focus=on`, `--progress=off`, `--progress=on` or `--quit`.
 - **Megabonk's folder:** it reads the icons and letters from your copy of the game, so Megabonk has to be installed. It looks through your Steam libraries and asks for the folder if it can't find it. You can also start it once with `--game=<folder>`.
 - **Game settings:** English, a 16:9 screen, 1920x1080 or larger, full screen or borderless. On Windows use borderless if no badges appear.
 - **Privacy:** it only looks while Megabonk is the window you're using. Pictures stay in memory and nothing is sent anywhere. Only the current run is saved, as text.

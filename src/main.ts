@@ -1,19 +1,29 @@
 import path from 'node:path';
 
-import { BrowserWindow, Menu, Tray, app, dialog, nativeImage, utilityProcess } from 'electron';
+import {
+  BrowserWindow,
+  Menu,
+  Tray,
+  app,
+  dialog,
+  globalShortcut,
+  nativeImage,
+  utilityProcess,
+} from 'electron';
 import type { UtilityProcess } from 'electron';
 
 import type { Drawing, PageMessages } from './core/advice.ts';
-import { isMode } from './core/engine.ts';
 import type { Mode } from './core/engine.ts';
 import { entriesOf } from './core/util.ts';
 import type { FromWatcher, PlacedAdvice, ToWatcher } from './messages.ts';
-import { isSwitch, loadSettings, saveSettings } from './settings.ts';
-import type { Settings } from './settings.ts';
+import { MODE_SETTINGS, isModeSetting, isSwitch, loadSettings, saveSettings } from './settings.ts';
+import type { ModeSetting, Settings } from './settings.ts';
 
 const here = (...parts: string[]) => path.join(import.meta.dirname, ...parts);
 const ICON = here('../static/icon.png');
-const MODE_LABELS: Record<Mode, string> = {
+const MODE_HOTKEY = 'F8';
+const MODE_LABELS: Record<ModeSetting, string> = {
+  auto: 'Auto (detect from run)',
   fine: 'Doing fine',
   hurt: 'I keep dying',
   slow: "Enemies won't die",
@@ -39,6 +49,9 @@ class Bonkwise {
   private settings: Settings = loadSettings(this.file('settings.json'));
   private tray: Tray | null = null;
   private watcher: UtilityProcess | null = null;
+  private lastAdvice: PlacedAdvice | null = null;
+  private detectedMode: Mode = 'fine';
+  private hotkey = '';
   private quitting = false;
 
   async start(argv: readonly string[]) {
@@ -47,8 +60,14 @@ class Bonkwise {
       this.quitting = true;
       this.watcher?.kill();
     });
+    app.on('will-quit', () => globalShortcut.unregisterAll());
     this.win.setIgnoreMouseEvents(true);
     await this.win.loadFile(here('../static/overlay.html'));
+    try {
+      if (globalShortcut.register(MODE_HOTKEY, () => this.cycleMode())) this.hotkey = MODE_HOTKEY;
+    } catch {
+      // global shortcuts unavailable in this environment
+    }
     try {
       this.tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 32, height: 32 }));
       this.tray.setToolTip('Bonkwise');
@@ -60,7 +79,13 @@ class Bonkwise {
     this.watch();
   }
 
-  /** Commands, also for a copy that is already running: --quit, --mode=hurt, --focus=off, --progress=off */
+  private cycleMode() {
+    const i = MODE_SETTINGS.indexOf(this.settings.mode);
+    const next = MODE_SETTINGS[(i + 1) % MODE_SETTINGS.length] ?? 'auto';
+    this.change({ mode: next });
+  }
+
+  /** Commands, also for a copy that is already running: --quit, --mode=auto|hurt, --focus=off, --progress=off */
   private command(argv: readonly string[]) {
     if (argv.includes('--quit')) app.quit();
     const value = (name: string) =>
@@ -71,7 +96,7 @@ class Bonkwise {
       value('progress'),
       value('game'),
     ];
-    if (isMode(mode)) this.change({ mode });
+    if (isModeSetting(mode)) this.change({ mode });
     if (isSwitch(focus)) this.change({ focus });
     if (isSwitch(progress)) this.change({ progress });
     if (game && !this.watcher) this.change({ game: path.resolve(game) });
@@ -79,7 +104,10 @@ class Bonkwise {
   private change(settings: Partial<Settings>) {
     this.settings = { ...this.settings, ...settings };
     saveSettings(this.file('settings.json'), this.settings);
-    if (settings.mode) this.toWatcher({ type: 'mode', mode: settings.mode });
+    if (settings.mode) {
+      this.toWatcher({ type: 'mode', mode: settings.mode });
+      if (this.lastAdvice) this.show(this.lastAdvice);
+    }
     if (settings.focus) this.toWatcher({ type: 'focus', focus: settings.focus });
     if (settings.progress) this.toWatcher({ type: 'progress', progress: settings.progress });
     this.updateMenu();
@@ -145,6 +173,10 @@ class Bonkwise {
       case 'font':
         this.toPage('font', message.font);
         break;
+      case 'detected':
+        this.detectedMode = message.mode;
+        if (this.settings.mode === 'auto' && this.lastAdvice) this.show(this.lastAdvice);
+        break;
       case 'missing':
         void this.askForGame(message.problem);
         break;
@@ -180,6 +212,7 @@ class Bonkwise {
   }
 
   private show(advice: PlacedAdvice | null) {
+    this.lastAdvice = advice;
     if (this.win.isDestroyed()) return;
     if (!advice) {
       this.win.hide();
@@ -195,28 +228,31 @@ class Bonkwise {
   /** Moves the window to where the advice belongs. */
   private place({ game, ...advice }: PlacedAdvice): Drawing {
     const u = advice.w / 2560;
+    const auto = this.settings.mode === 'auto';
+    const mode: Mode = this.settings.mode === 'auto' ? this.detectedMode : this.settings.mode;
+    const key = this.hotkey;
     if (advice.kind === 'focus') {
-      const height = Math.round((advice.focus.n ? 107 : 84) * u);
+      const height = Math.round((advice.focus.n ? 132 : 108) * u);
       const [x, y] = [game.x + advice.x, game.y + advice.y];
       this.win.setBounds({ x, y, width: Math.round(430 * u), height });
-      return { ...advice, u };
+      return { ...advice, u, mode, auto, key };
     }
     if (advice.kind === 'progress') {
       const { buy, quests, unlocks } = advice.progress;
       const sections = [buy, quests, unlocks].filter((list) => list.length > 0);
       const rows = buy.length + quests.length + unlocks.length;
-      const height = Math.round((56 + sections.length * 36 + rows * 52) * u);
+      const height = Math.round((78 + sections.length * 30 + rows * 46) * u);
       const [x, y] = [game.x + advice.x, game.y + advice.y];
-      this.win.setBounds({ x, y, width: Math.round(490 * u), height });
-      return { ...advice, u };
+      this.win.setBounds({ x, y, width: Math.round(440 * u), height });
+      return { ...advice, u, mode, auto, key };
     }
     const middles = advice.cards.map((c) => c.y);
     const above = Math.min(...middles) - advice.pad * u;
     const top = Math.round(advice.head ? Math.min(advice.headY - 40 * u, above) : above);
-    const bottom = Math.round(Math.max(...middles) + advice.pad * u);
+    const bottom = Math.round(Math.max(...middles) + (advice.pad + 34) * u);
     const [x, width] = [game.x + advice.x, advice.x2 - advice.x];
     this.win.setBounds({ x, y: game.y + top, width, height: bottom - top });
-    return { ...advice, u, top };
+    return { ...advice, u, top, mode, auto, key };
   }
 }
 

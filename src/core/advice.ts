@@ -76,11 +76,14 @@ export interface ProgressPanel {
 }
 export type Advice = Badges | FocusPanel | ProgressPanel;
 
+/** How the run is going, shown in the overlay and cycled with a hotkey. */
+export type ModeTag = 'fine' | 'hurt' | 'slow';
+
 /** The page draws in units of 1/2560 of the game's width: u is their size in pixels. top is where the window starts. */
 export type Drawing =
-  | (Badges & { u: number; top: number })
-  | (FocusPanel & { u: number })
-  | (ProgressPanel & { u: number });
+  | (Badges & { u: number; top: number; mode: ModeTag; auto: boolean; key: string })
+  | (FocusPanel & { u: number; mode: ModeTag; auto: boolean; key: string })
+  | (ProgressPanel & { u: number; mode: ModeTag; auto: boolean; key: string });
 
 /** Messages from the app to the page, by channel. */
 export interface PageMessages {

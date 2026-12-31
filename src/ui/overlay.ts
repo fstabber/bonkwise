@@ -2,10 +2,17 @@ import type {
   Badge,
   Drawing,
   Focus,
+  ModeTag,
   OverlayApi,
   ProgressItem,
   ProgressSummary,
 } from '../core/advice.ts';
+
+const MODE_TEXT: Readonly<Record<ModeTag, { label: string; tone: string }>> = {
+  fine: { label: 'Doing fine', tone: 'good' },
+  hurt: { label: 'I keep dying', tone: 'bad' },
+  slow: { label: "Enemies won't die", tone: 'mid' },
+};
 
 declare global {
   interface Window {
@@ -44,10 +51,21 @@ function badge(c: Badge, top: number): HTMLElement {
   if (c.n) box.append(element('p', '', c.n));
   return box;
 }
-function panel(f: Focus): HTMLElement {
+function modePill(mode: ModeTag, auto: boolean, key: string, className = 'mode-pill'): HTMLElement {
+  const { label, tone } = MODE_TEXT[mode];
+  const pill = element('div', `${className} ${tone}`);
+  pill.append(
+    element('span', 'mode-dot'),
+    element('span', 'mode-label', auto ? `Auto · ${label}` : label),
+  );
+  if (key) pill.append(element('span', 'mode-key', key));
+  return pill;
+}
+function panel(f: Focus, mode: ModeTag, auto: boolean, key: string): HTMLElement {
   const box = element('div', `focus ${f.c}`);
   box.append(element('b', '', f.t), element('p', '', f.s));
   if (f.n) box.append(element('p', '', f.n));
+  box.append(modePill(mode, auto, key));
   return box;
 }
 function progressSection(heading: string, items: readonly ProgressItem[]): HTMLElement | null {
@@ -61,7 +79,7 @@ function progressSection(heading: string, items: readonly ProgressItem[]): HTMLE
   }
   return sec;
 }
-function progressPanel(p: ProgressSummary): HTMLElement {
+function progressPanel(p: ProgressSummary, mode: ModeTag, auto: boolean, key: string): HTMLElement {
   const box = element('div', 'progress');
   const top = element('div', 'prog-top');
   top.append(
@@ -75,6 +93,7 @@ function progressPanel(p: ProgressSummary): HTMLElement {
     progressSection('Unlock next', p.unlocks),
   ];
   for (const sec of sections) if (sec) box.append(sec);
+  box.append(modePill(mode, auto, key, 'mode-pill prog-mode'));
   return box;
 }
 
@@ -83,12 +102,12 @@ function draw(a: Drawing | null) {
   if (!a) return;
   document.documentElement.style.setProperty('--u', String(a.u));
   if (a.kind === 'focus') {
-    document.body.append(panel(a.focus));
+    document.body.append(panel(a.focus, a.mode, a.auto, a.key));
     document.querySelectorAll('.focus b, .focus p').forEach(fit);
     return;
   }
   if (a.kind === 'progress') {
-    document.body.append(progressPanel(a.progress));
+    document.body.append(progressPanel(a.progress, a.mode, a.auto, a.key));
     document.querySelectorAll('.prog-t, .prog-d').forEach(fit);
     return;
   }
@@ -98,6 +117,8 @@ function draw(a: Drawing | null) {
     document.body.append(head);
   }
   document.body.append(...a.cards.map((c) => badge(c, a.top)));
+  const pill = modePill(a.mode, a.auto, a.key, 'mode-pill badges-mode');
+  document.body.append(pill);
   document.querySelectorAll('.head, .badge b').forEach(fit);
 }
 window.overlay.onAdvice(draw);

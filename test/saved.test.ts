@@ -42,7 +42,7 @@ test('settings are kept, and wrong ones get their default', (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'bonkwise-'));
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   const file = path.join(folder, 'settings.json');
-  const defaults = { mode: 'fine', focus: 'on', progress: 'on', game: '' };
+  const defaults = { mode: 'auto', focus: 'on', progress: 'on', game: '' };
   assert.deepEqual(loadSettings(file), defaults);
   const mine = { mode: 'hurt', focus: 'off', progress: 'off', game: '/games/Megabonk' } as const;
   saveSettings(file, mine);

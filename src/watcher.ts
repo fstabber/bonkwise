@@ -1,6 +1,7 @@
 // Runs in its own process. Watches the game's window and tells main.ts what to show.
 // Pictures of the game stay in memory. Only the current run is saved, as text.
 import fs from 'node:fs';
+import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { FocusPanel, ProgressPanel, ProgressSummary } from './core/advice.ts';
@@ -8,9 +9,9 @@ import { create } from './core/advisor.ts';
 import type { Run } from './core/advisor.ts';
 import { findGame, loadGame } from './core/assets.ts';
 import type { Game } from './core/assets.ts';
+import { AutoMode } from './core/auto.ts';
 import { loadCatalog } from './core/catalog.ts';
 import type { Catalog } from './core/catalog.ts';
-import { isMode } from './core/engine.ts';
 import type { Mode } from './core/engine.ts';
 import { focus } from './core/focus.ts';
 import { readHud } from './core/hud.ts';
@@ -19,12 +20,14 @@ import { image } from './core/picture.ts';
 import type { Picture } from './core/picture.ts';
 import { buildProgress } from './core/progress.ts';
 import { learn } from './core/reader.ts';
-import { findSaveDir, loadSave, saveStamp } from './core/save.ts';
+import { findSaveDir, liveStamp, loadLiveSave, loadSave, saveStamp } from './core/save.ts';
 import { parseRun } from './core/saved.ts';
 import { must } from './core/util.ts';
 import type { FromWatcher, PlacedAdvice, ToWatcher } from './messages.ts';
 import { loadPlatform } from './platform/platform.ts';
 import type { GameWindow, Platform } from './platform/platform.ts';
+import { isModeSetting } from './settings.ts';
+import type { ModeSetting } from './settings.ts';
 
 const port = process.parentPort;
 const tell = (message: FromWatcher) => port.postMessage(message);
@@ -38,7 +41,7 @@ interface Options {
   saveFile: string;
   /** Our own window. */
   overlay: number;
-  mode: Mode;
+  mode: ModeSetting;
   focus: boolean;
   progress: boolean;
 }
@@ -46,8 +49,11 @@ interface Options {
 class Watcher {
   private readonly platform: Platform;
   private readonly saveFile: string;
+  private readonly liveFile: string;
   private readonly run: Run;
-  private mode: Mode;
+  private readonly auto = new AutoMode();
+  private modeSetting: ModeSetting;
+  private lastDetected: Mode = 'fine';
   private focusOn: boolean;
   private progressOn: boolean;
   private catalog: Catalog | null = null;
@@ -75,7 +81,8 @@ class Watcher {
   ) {
     this.platform = platform;
     this.saveFile = saveFile;
-    this.mode = mode;
+    this.liveFile = path.join(path.dirname(saveFile), 'live.json');
+    this.modeSetting = mode;
     this.focusOn = focusOn;
     this.progressOn = progressOn;
     this.run = this.load();
@@ -108,10 +115,14 @@ class Watcher {
     tell({ type: 'show', advice });
   }
 
+  private activeMode(): Mode {
+    return this.modeSetting === 'auto' ? this.auto.mode : this.modeSetting;
+  }
+
   receive(message: ToWatcher) {
     switch (message.type) {
       case 'mode':
-        this.mode = message.mode;
+        this.modeSetting = message.mode;
         this.again = true;
         break;
       case 'focus':
@@ -137,6 +148,11 @@ class Watcher {
     if (!top || !side) return null;
     const hud = readHud({ ...top, s }, { ...side, s });
     if (!hud?.goal) return null; // no goal in sight: the map or a menu covers it
+    const detected = this.auto.update(hud);
+    if (detected !== this.lastDetected) {
+      this.lastDetected = detected;
+      tell({ type: 'detected', mode: detected });
+    }
     const { S } = this.run;
     // otherwise the build is from an earlier run
     const same = S && hud.time > 20 && hud.level !== null && hud.level + 1 >= S.lvl;
@@ -145,23 +161,33 @@ class Watcher {
     const [x, y] = [Math.round(21 * s), Math.round(hud.below * s)];
     return { kind: 'focus', focus: advice, w: g.w, x, y };
   }
-  /** The menu progression panel, cached until Megabonk writes a new save. */
+  /** The menu progression panel, preferring live in-memory state when bonkwise-bridge is active. */
   private menuProgress(g: GameWindow): ProgressPanel | null {
     if (!this.progressOn || !this.catalog) return null;
-    this.saveDir ??= findSaveDir();
-    if (!this.saveDir) return null;
-    const stamp = saveStamp(this.saveDir);
+    const live = liveStamp(this.liveFile);
+    let stamp = '';
+    if (live) {
+      stamp = `live:${live}`;
+    } else {
+      this.saveDir ??= findSaveDir();
+      if (!this.saveDir) return null;
+      stamp = `save:${saveStamp(this.saveDir)}`;
+    }
     if (stamp !== this.lastSaveStamp) {
       this.lastSaveStamp = stamp;
-      const save = loadSave(this.saveDir);
+      const save = live
+        ? loadLiveSave(this.liveFile)
+        : this.saveDir
+          ? loadSave(this.saveDir)
+          : null;
       this.cachedProgress = save ? buildProgress(this.catalog, save) : null;
     }
     const progress = this.cachedProgress;
     if (!progress) return null;
     if (!progress.buy.length && !progress.quests.length && !progress.unlocks.length) return null;
     const u = g.w / 2560;
-    const x = g.w - Math.round(514 * u);
-    const y = Math.round(28 * u);
+    const x = g.w - Math.round(464 * u);
+    const y = Math.round(92 * u); // below Megabonk's Silver counter
     return { kind: 'progress', progress, w: g.w, x, y };
   }
 
@@ -189,7 +215,7 @@ class Watcher {
     const print = fingerprint(im);
     if (print === this.print && !this.again) return 300;
     this.again = false;
-    const seen = look(im, this.run, this.mode);
+    const seen = look(im, this.run, this.activeMode());
     if (seen && !seen.all && ++this.tries <= 3) return 120; // still changing, look again
     this.print = print;
     if (seen) this.tries = 0;
@@ -208,7 +234,8 @@ class Watcher {
     if (this.top < 0 || !g) {
       this.print = '';
       this.tries = 0;
-      if (g && (this.focusOn || this.progressOn)) this.updateIdle(g, before >= 0);
+      if (g && (this.focusOn || this.progressOn || this.modeSetting === 'auto'))
+        this.updateIdle(g, before >= 0);
       else this.show(null);
       return g ? 250 : 700;
     }
@@ -265,7 +292,7 @@ const [saveFile, mode, overlay, focusSwitch, gameFolder, progressSwitch] = proce
 const watcher = new Watcher(await loadPlatform(), {
   saveFile: must(saveFile, 'the file for the run'),
   overlay: Number(overlay),
-  mode: isMode(mode) ? mode : 'fine',
+  mode: isModeSetting(mode) ? mode : 'auto',
   focus: focusSwitch !== 'off',
   progress: progressSwitch !== 'off',
 });
