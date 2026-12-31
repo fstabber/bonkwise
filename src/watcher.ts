@@ -20,7 +20,7 @@ import { image } from './core/picture.ts';
 import type { Picture } from './core/picture.ts';
 import { buildProgress } from './core/progress.ts';
 import { learn } from './core/reader.ts';
-import { findSaveDir, liveStamp, loadLiveSave, loadSave, saveStamp } from './core/save.ts';
+import { findLiveFile, findSaveDir, loadLiveSave, loadSave, saveStamp } from './core/save.ts';
 import { parseRun } from './core/saved.ts';
 import { must } from './core/util.ts';
 import type { FromWatcher, PlacedAdvice, ToWatcher } from './messages.ts';
@@ -49,7 +49,7 @@ interface Options {
 class Watcher {
   private readonly platform: Platform;
   private readonly saveFile: string;
-  private readonly liveFile: string;
+  private readonly configDir: string;
   private readonly run: Run;
   private readonly auto = new AutoMode();
   private modeSetting: ModeSetting;
@@ -81,7 +81,7 @@ class Watcher {
   ) {
     this.platform = platform;
     this.saveFile = saveFile;
-    this.liveFile = path.join(path.dirname(saveFile), 'live.json');
+    this.configDir = path.dirname(saveFile);
     this.modeSetting = mode;
     this.focusOn = focusOn;
     this.progressOn = progressOn;
@@ -139,15 +139,16 @@ class Watcher {
     return p && image(p.w, p.h, p.d);
   }
 
-  /** The focus panel while you play, or null. */
-  private playing(g: GameWindow): FocusPanel | null {
+  /** What the HUD shows while you play: a focus panel, an open map (Tab), or null outside a run. */
+  private playing(g: GameWindow): { kind: 'focus'; panel: FocusPanel } | { kind: 'map' } | null {
     const s = g.w / 2000;
     const top = this.platform.grab(g, 0, 0, g.w, Math.round(95 * s));
     const height = Math.min(g.h, Math.round(470 * s));
     const side = this.platform.grab(g, 0, 0, Math.round(360 * s), height);
     if (!top || !side) return null;
     const hud = readHud({ ...top, s }, { ...side, s });
-    if (!hud?.goal) return null; // no goal in sight: the map or a menu covers it
+    if (!hud) return null; // no stage clock: in a menu, not in a run
+    if (!hud.goal) return { kind: 'map' }; // stage clock visible, goal covered (Tab map open)
     const detected = this.auto.update(hud);
     if (detected !== this.lastDetected) {
       this.lastDetected = detected;
@@ -159,15 +160,15 @@ class Watcher {
     const advice = focus(hud, same ? S : null, this.headline);
     this.headline = advice.t;
     const [x, y] = [Math.round(21 * s), Math.round(hud.below * s)];
-    return { kind: 'focus', focus: advice, w: g.w, x, y };
+    return { kind: 'focus', panel: { kind: 'focus', focus: advice, w: g.w, x, y } };
   }
   /** The menu progression panel, preferring live in-memory state when bonkwise-bridge is active. */
   private menuProgress(g: GameWindow): ProgressPanel | null {
     if (!this.progressOn || !this.catalog) return null;
-    const live = liveStamp(this.liveFile);
+    const live = findLiveFile(this.configDir);
     let stamp = '';
     if (live) {
-      stamp = `live:${live}`;
+      stamp = `live:${live.stamp}`;
     } else {
       this.saveDir ??= findSaveDir();
       if (!this.saveDir) return null;
@@ -175,11 +176,7 @@ class Watcher {
     }
     if (stamp !== this.lastSaveStamp) {
       this.lastSaveStamp = stamp;
-      const save = live
-        ? loadLiveSave(this.liveFile)
-        : this.saveDir
-          ? loadSave(this.saveDir)
-          : null;
+      const save = live ? loadLiveSave(live.file) : this.saveDir ? loadSave(this.saveDir) : null;
       this.cachedProgress = save ? buildProgress(this.catalog, save) : null;
     }
     const progress = this.cachedProgress;
@@ -192,13 +189,16 @@ class Watcher {
   }
 
   private updateIdle(g: GameWindow, justClosed: boolean) {
-    if (!justClosed && Date.now() - this.lookedAt <= 900) return;
+    if (!justClosed && Date.now() - this.lookedAt <= 350) return;
     this.lookedAt = Date.now();
-    const panel = this.playing(g);
-    if (panel) {
+    const state = this.playing(g);
+    if (state?.kind === 'focus') {
       this.missed = 0;
-      if (this.focusOn) this.show({ ...panel, game: { x: g.x, y: g.y } });
+      if (this.focusOn) this.show({ ...state.panel, game: { x: g.x, y: g.y } });
       else this.show(null);
+    } else if (state?.kind === 'map') {
+      this.missed = 0;
+      this.show(null); // hide immediately while Tab map is open
     } else {
       this.missed++;
       if (this.missed > 1 || justClosed) {

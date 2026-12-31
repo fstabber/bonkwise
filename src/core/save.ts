@@ -19,6 +19,8 @@ export interface SaveData {
   readonly achievements: ReadonlySet<string>;
   readonly purchases: ReadonlySet<string>;
   readonly stats: ReadonlyMap<string, number>;
+  /** Exact per-level Silver prices reported by Megabonk's live bridge, when available. */
+  readonly shopPrices?: Readonly<Record<string, readonly number[]>>;
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -34,7 +36,11 @@ export function decodeSaveText(text: string): unknown {
 }
 
 /** Parses already-decoded progression.json and stats.json objects into SaveData. */
-export function parseSave(progression: unknown, statsObj: unknown): SaveData | null {
+export function parseSave(
+  progression: unknown,
+  statsObj: unknown,
+  shopPricesObj?: unknown,
+): SaveData | null {
   if (!isRecord(progression)) return null;
   const silver = typeof progression['silver'] === 'number' ? progression['silver'] : 0;
 
@@ -66,7 +72,19 @@ export function parseSave(progression: unknown, statsObj: unknown): SaveData | n
     }
   }
 
-  return { silver, shopItems, achievements, purchases, stats };
+  const shopPrices: Record<string, number[]> = {};
+  if (isRecord(shopPricesObj)) {
+    for (const [k, v] of Object.entries(shopPricesObj)) {
+      if (Array.isArray(v)) {
+        const nums = v.filter((x): x is number => typeof x === 'number' && x >= 0);
+        if (nums.length) shopPrices[k] = nums;
+      }
+    }
+  }
+
+  return Object.keys(shopPrices).length
+    ? { silver, shopItems, achievements, purchases, stats, shopPrices }
+    : { silver, shopItems, achievements, purchases, stats };
 }
 
 /** Candidate CloudDir folders where Megabonk keeps progression.json and stats.json. */
@@ -157,14 +175,28 @@ export function saveStamp(saveDir: string): string {
   return `${mtime('progression.json')}:${mtime('stats.json')}`;
 }
 
-/** Mtime stamp of live.json written by the in-memory bridge, or empty if absent. */
-export function liveStamp(liveFile: string): string {
-  try {
-    const stat = fs.statSync(liveFile);
-    return stat.isFile() ? String(Math.trunc(stat.mtimeMs)) : '';
-  } catch {
-    return '';
+/** Candidate paths for live.json written by bonkwise-bridge.so. */
+export function liveFiles(configDir: string): string[] {
+  const out = [path.join(configDir, 'live.json')];
+  if (process.platform !== 'win32') {
+    out.unshift(
+      path.join(os.homedir(), '.config', 'unity3d', 'Ved', 'Megabonk', 'bonkwise-live.json'),
+    );
   }
+  return out;
+}
+
+/** Finds an active live.json and returns its path + mtime stamp, or null if absent. */
+export function findLiveFile(configDir: string): { file: string; stamp: string } | null {
+  for (const file of liveFiles(configDir)) {
+    try {
+      const stat = fs.statSync(file);
+      if (stat.isFile()) return { file, stamp: String(Math.trunc(stat.mtimeMs)) };
+    } catch {
+      // absent
+    }
+  }
+  return null;
 }
 
 /** Loads live in-memory progression and stats written by bonkwise-bridge.so, or null. */
@@ -172,7 +204,7 @@ export function loadLiveSave(liveFile: string): SaveData | null {
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(liveFile, 'utf8'));
     if (!isRecord(parsed)) return null;
-    return parseSave(parsed['progression'], parsed['stats']);
+    return parseSave(parsed['progression'], parsed['stats'], parsed['shopPrices']);
   } catch {
     return null;
   }

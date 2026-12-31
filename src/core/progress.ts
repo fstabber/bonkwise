@@ -18,8 +18,14 @@ const SHOP_PRICES: Readonly<Record<string, readonly number[]>> = {
   Tomes: [100, 200],
 };
 
-/** Silver cost for the next level of a shop upgrade. */
-export function shopPrice(item: ShopDef, level: number): number {
+/** Silver cost for the next level of a shop upgrade. Uses live game prices when available. */
+export function shopPrice(
+  item: ShopDef,
+  level: number,
+  livePrices?: Readonly<Record<string, readonly number[]>>,
+): number {
+  const live = livePrices?.[item.shopKey]?.[level];
+  if (live !== undefined && live >= 0) return live;
   const known = SHOP_PRICES[item.shopKey]?.[level];
   if (known !== undefined) return known;
   if (item.basePrice <= 0) return 0;
@@ -123,8 +129,9 @@ const META_STATS = new Set(['questsCompleted', 'unlocksPurchased', 'challengesCo
 export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary {
   const rewards = rewardsByQuest(catalog);
 
-  // 1. BUY NEXT: affordable buys first (up to 2), plus at most 1 big savings goal (e.g. extra slot)
-  const affordable: { item: ProgressItem; priority: number }[] = [];
+  // 1. BUY NEXT: best affordable Shop upgrade + best ready-to-buy Unlock + at most 1 savings goal
+  const shopNow: { item: ProgressItem; priority: number }[] = [];
+  const unlockNow: { item: ProgressItem; priority: number }[] = [];
   const saveFor: { item: ProgressItem; priority: number }[] = [];
 
   for (const s of catalog.shop) {
@@ -132,12 +139,12 @@ export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary
     if (level >= s.maxLevel) continue;
     const req = shopNextQuest(s, level);
     if (req && !save.achievements.has(req)) continue;
-    const price = shopPrice(s, level);
+    const price = shopPrice(s, level, save.shopPrices);
     const short = Math.max(0, price - save.silver);
     const priority = shopPriority(s, level);
     if (short === 0) {
       const detail = price === 0 ? 'Free — claim in Shop' : `${price} Silver — buy in Shop`;
-      affordable.push({ priority, item: { title: shopLabel(s, level), detail, tone: 'good' } });
+      shopNow.push({ priority, item: { title: shopLabel(s, level), detail, tone: 'good' } });
     } else if (priority >= 80) {
       const detail = `${price} Silver (need ${short} more) · save up`;
       saveFor.push({ priority, item: { title: shopLabel(s, level), detail, tone: 'mid' } });
@@ -148,19 +155,30 @@ export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary
     if (!u.questId) continue;
     if (!save.achievements.has(u.questId)) continue;
     if (isPurchased(u, save)) continue;
-    affordable.push({
+    unlockNow.push({
       priority: unlockPriority(u),
       item: { title: u.name, detail: 'Unlocked — buy in Unlocks', tone: 'good' },
     });
   }
 
-  affordable.sort((a, b) => b.priority - a.priority);
+  shopNow.sort((a, b) => b.priority - a.priority);
+  unlockNow.sort((a, b) => b.priority - a.priority);
   saveFor.sort((a, b) => b.priority - a.priority);
+
   const topSave = saveFor[0]?.item;
-  const buy = [
-    ...affordable.slice(0, topSave ? 2 : 3).map((x) => x.item),
-    ...(topSave ? [topSave] : []),
-  ];
+  const nowLimit = topSave ? 2 : 3;
+  const pickedNow: ProgressItem[] = [];
+  // Mix 1 best Shop upgrade and 1 best Unlock so Unlocks aren't crowded out by repeatable Shop levels.
+  if (shopNow[0]) pickedNow.push(shopNow[0].item);
+  if (unlockNow[0] && pickedNow.length < nowLimit) pickedNow.push(unlockNow[0].item);
+  const rest = [...shopNow.slice(1), ...unlockNow.slice(1)].toSorted(
+    (a, b) => b.priority - a.priority,
+  );
+  for (const x of rest) {
+    if (pickedNow.length >= nowLimit) break;
+    pickedNow.push(x.item);
+  }
+  const buy = [...pickedNow, ...(topSave ? [topSave] : [])];
 
   // 2. CLOSE QUESTS: actionable in-run stat quests with real progress (no meta-counters like "complete N quests")
   const closeCandidates: { questId: string; item: ProgressItem; score: number }[] = [];
