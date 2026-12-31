@@ -9,10 +9,21 @@ const TIER_SCORE: Readonly<Record<Tier, number>> = { S: 86, A: 78, B: 60, C: 44 
 
 const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
 
+/** Exact Silver prices per level for shop upgrades whose curve doesn't match a simple power. */
+const SHOP_PRICES: Readonly<Record<string, readonly number[]>> = {
+  Refresh: [8, 15, 24, 33, 43, 55],
+  Skip: [8, 15, 24, 33, 43, 55],
+  Banish: [8, 15, 24, 33, 43, 55],
+  Weapons: [100, 200],
+  Tomes: [100, 200],
+};
+
 /** Silver cost for the next level of a shop upgrade. */
 export function shopPrice(item: ShopDef, level: number): number {
+  const known = SHOP_PRICES[item.shopKey]?.[level];
+  if (known !== undefined) return known;
   if (item.basePrice <= 0) return 0;
-  return Math.round(item.basePrice * item.priceMultiplier ** level);
+  return Math.round(item.basePrice * (level + 1) ** item.priceMultiplier);
 }
 
 /** Whether an unlockable has already been bought in progression.json. */
@@ -105,12 +116,16 @@ function rewardsByQuest(catalog: Catalog): Map<string, string> {
   return map;
 }
 
+/** Meta-counters that advance passively rather than being an actionable in-run quest. */
+const META_STATS = new Set(['questsCompleted', 'unlocksPurchased', 'challengesCompleted']);
+
 /** Computes Buy Next, Close Quests, and Unlock Next from the game catalog and player save. */
 export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary {
   const rewards = rewardsByQuest(catalog);
 
-  // 1. BUY NEXT: unlocked shop upgrades + unlocked-but-unbought items/weapons/tomes/characters
-  const buyCandidates: { item: ProgressItem; priority: number }[] = [];
+  // 1. BUY NEXT: affordable buys first (up to 2), plus at most 1 big savings goal (e.g. extra slot)
+  const affordable: { item: ProgressItem; priority: number }[] = [];
+  const saveFor: { item: ProgressItem; priority: number }[] = [];
 
   for (const s of catalog.shop) {
     const level = save.shopItems[s.shopKey] ?? 0;
@@ -119,38 +134,39 @@ export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary
     if (req && !save.achievements.has(req)) continue;
     const price = shopPrice(s, level);
     const short = Math.max(0, price - save.silver);
-    const detail =
-      price === 0
-        ? 'Free — claim in Shop'
-        : short === 0
-          ? `${price} Silver — buy in Shop`
-          : `${price} Silver (need ${short} more)`;
-    const tone: Tone = short === 0 ? 'good' : 'mid';
-    const priority = shopPriority(s, level) + (short === 0 ? 4 : 0);
-    buyCandidates.push({
-      priority,
-      item: { title: shopLabel(s, level), detail, tone },
-    });
+    const priority = shopPriority(s, level);
+    if (short === 0) {
+      const detail = price === 0 ? 'Free — claim in Shop' : `${price} Silver — buy in Shop`;
+      affordable.push({ priority, item: { title: shopLabel(s, level), detail, tone: 'good' } });
+    } else if (priority >= 80) {
+      const detail = `${price} Silver (need ${short} more) · save up`;
+      saveFor.push({ priority, item: { title: shopLabel(s, level), detail, tone: 'mid' } });
+    }
   }
 
   for (const u of catalog.unlocks) {
     if (!u.questId) continue;
     if (!save.achievements.has(u.questId)) continue;
     if (isPurchased(u, save)) continue;
-    buyCandidates.push({
+    affordable.push({
       priority: unlockPriority(u),
       item: { title: u.name, detail: 'Unlocked — buy in Unlocks', tone: 'good' },
     });
   }
 
-  buyCandidates.sort((a, b) => b.priority - a.priority);
-  const buy = buyCandidates.slice(0, 3).map((x) => x.item);
+  affordable.sort((a, b) => b.priority - a.priority);
+  saveFor.sort((a, b) => b.priority - a.priority);
+  const topSave = saveFor[0]?.item;
+  const buy = [
+    ...affordable.slice(0, topSave ? 2 : 3).map((x) => x.item),
+    ...(topSave ? [topSave] : []),
+  ];
 
-  // 2. CLOSE QUESTS: incomplete stat-tracked quests with real progress, closest first
+  // 2. CLOSE QUESTS: actionable in-run stat quests with real progress (no meta-counters like "complete N quests")
   const closeCandidates: { questId: string; item: ProgressItem; score: number }[] = [];
   for (const q of catalog.quests.values()) {
     if (save.achievements.has(q.id)) continue;
-    if (!q.statName || q.target <= 0) continue;
+    if (!q.statName || q.target <= 0 || META_STATS.has(q.statName)) continue;
     const reward = rewards.get(q.id);
     if (!q.description && !reward) continue; // Steam-only internal achievements without a quest card
     const cur = questCurrent(q, save);
@@ -172,27 +188,13 @@ export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary
   const shownQuestIds = new Set(pickedClose.map((x) => x.questId));
   const quests = pickedClose.map((x) => x.item);
 
-  // 3. UNLOCK NEXT: highest-impact locked shop upgrades & unlockables not already in Close Quests
+  // 3. UNLOCK NEXT: actionable locked unlockables (skip passive meta-counters when concrete runs exist)
   const unlockCandidates: { item: ProgressItem; priority: number }[] = [];
-
-  for (const s of catalog.shop) {
-    const level = save.shopItems[s.shopKey] ?? 0;
-    if (level >= s.maxLevel) continue;
-    const req = shopNextQuest(s, level);
-    if (!req || save.achievements.has(req) || shownQuestIds.has(req)) continue;
-    const q = catalog.quests.get(req);
-    if (!q) continue;
-    const detail = formatUnlockRequirement(q, save);
-    unlockCandidates.push({
-      priority: shopPriority(s, level),
-      item: { title: shopLabel(s, level), detail, tone: 'none' },
-    });
-  }
 
   for (const u of catalog.unlocks) {
     if (!u.questId || save.achievements.has(u.questId) || shownQuestIds.has(u.questId)) continue;
     const q = catalog.quests.get(u.questId);
-    if (!q) continue;
+    if (!q || META_STATS.has(q.statName)) continue;
     const detail = formatUnlockRequirement(q, save);
     unlockCandidates.push({
       priority: unlockPriority(u),
@@ -201,7 +203,7 @@ export function buildProgress(catalog: Catalog, save: SaveData): ProgressSummary
   }
 
   unlockCandidates.sort((a, b) => b.priority - a.priority);
-  const unlocks = unlockCandidates.slice(0, 3).map((x) => x.item);
+  const unlocks = unlockCandidates.slice(0, 2).map((x) => x.item);
 
   return { silver: save.silver, buy, quests, unlocks };
 }

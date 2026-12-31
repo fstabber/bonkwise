@@ -153,35 +153,37 @@ describe('save decoding', () => {
 });
 
 describe('shopPrice', () => {
-  it('scales by multiplier per level', () => {
-    const banish = CATALOG.shop[1];
-    assert.ok(banish);
-    assert.equal(shopPrice(banish, 0), 5);
-    assert.equal(shopPrice(banish, 1), 7);
-    assert.equal(shopPrice(banish, 2), 8);
+  it('uses Megabonk shop prices for Banish and weapon slots', () => {
+    const [weapons, banish] = CATALOG.shop;
+    assert.ok(weapons && banish);
+    assert.equal(shopPrice(banish, 0), 8);
+    assert.equal(shopPrice(banish, 1), 15);
+    assert.equal(shopPrice(banish, 2), 24);
+    assert.equal(shopPrice(weapons, 0), 100);
+    assert.equal(shopPrice(weapons, 1), 200);
   });
 });
 
 describe('buildProgress', () => {
-  it('prioritizes weapon slots, affordable shop items, and unlocked unbought rewards', () => {
+  it('shows affordable buys first and at most one high-priority savings goal', () => {
     const summary = buildProgress(CATALOG, makeSave());
     assert.equal(summary.silver, 20);
     assert.deepEqual(
       summary.buy.map((x) => x.title),
-      ['3rd Weapon Slot', 'Banish Lv.1', 'Bandit'],
+      ['Banish Lv.1', 'Bandit', '3rd Weapon Slot'],
     );
-    assert.equal(summary.buy[0]?.tone, 'mid');
+    assert.equal(summary.buy[0]?.tone, 'good');
     assert.equal(summary.buy[1]?.tone, 'good');
-    assert.equal(summary.buy[2]?.tone, 'good');
+    assert.equal(summary.buy[2]?.tone, 'mid');
   });
 
-  it('ranks closest gameplay quests ahead of skins and skips internal achievements without text', () => {
+  it('ranks closest actionable quests and skips meta-counters and unlocalized achievements', () => {
     const summary = buildProgress(CATALOG, makeSave());
-    const [first, second] = summary.quests;
+    const [first] = summary.quests;
     assert.ok(first);
     assert.equal(first.title, 'Slutty Rocket');
     assert.match(first.detail, /14,250 \/ 15,000 \(95%\)/);
-    assert.equal(second?.title, '4th Weapon Slot');
+    assert.ok(!summary.quests.some((q) => q.title.includes('4th Weapon Slot')));
     assert.ok(!summary.quests.some((q) => q.title.includes('Boss Slayer')));
   });
 

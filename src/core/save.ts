@@ -156,3 +156,24 @@ export function saveStamp(saveDir: string): string {
   };
   return `${mtime('progression.json')}:${mtime('stats.json')}`;
 }
+
+/** Mtime stamp of live.json written by the in-memory bridge, or empty if absent. */
+export function liveStamp(liveFile: string): string {
+  try {
+    const stat = fs.statSync(liveFile);
+    return stat.isFile() ? String(Math.trunc(stat.mtimeMs)) : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Loads live in-memory progression and stats written by bonkwise-bridge.so, or null. */
+export function loadLiveSave(liveFile: string): SaveData | null {
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(liveFile, 'utf8'));
+    if (!isRecord(parsed)) return null;
+    return parseSave(parsed['progression'], parsed['stats']);
+  } catch {
+    return null;
+  }
+}
